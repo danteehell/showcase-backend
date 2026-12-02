@@ -17,6 +17,11 @@ from .models import (
     ProjectListItem,
 )
 
+from unfold.contrib.filters.admin import (
+    AutocompleteSelectFilter,
+    AutocompleteSelectMultipleFilter,
+)
+
 
 logger = logging.getLogger(__name__)
 
@@ -352,13 +357,14 @@ class ProjectAdmin(ModelAdmin):
     list_filter = (
         "is_active",
         "internship",
-        "theme",
+        ("theme", AutocompleteSelectFilter),
         "campus",
         "difficulty",
-        "partner",
-        "curator",
-        "specialties",
+        ("partner", AutocompleteSelectFilter),
+        ("curator", AutocompleteSelectFilter),
+        ("specialties", AutocompleteSelectMultipleFilter),
     )
+    list_filter_submit = True
     search_fields = (
         "title",
         "short_description",
