@@ -19,6 +19,12 @@ from dotenv import load_dotenv
 
 from django.utils.translation import gettext_lazy as _
 
+from users.admin_permissions import (
+    is_admin_user,
+    is_admin_or_curator_user,
+    is_curator_user,
+)
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 load_dotenv(BASE_DIR / ".env")
@@ -168,6 +174,7 @@ UNFOLD = {
                         "title": _("Панель управления"),
                         "icon": "dashboard",
                         "link": reverse_lazy("admin:index"),
+                        "permission": is_admin_or_curator_user,
                     },
                 ],
             },
@@ -179,23 +186,32 @@ UNFOLD = {
                     {
                         "title": _("Заявки на проекты"),
                         "icon": "assignment",
-                        "link": reverse_lazy(
-                            "admin:showcase_projectapplication_changelist"
-                        ),
+                        "link": reverse_lazy("admin:showcase_projectapplication_changelist"),
+                        "permission": is_admin_user,
                     },
                     {
                         "title": _("Все проекты"),
                         "icon": "folder_open",
-                        "link": reverse_lazy(
-                            "admin:showcase_project_changelist"
-                        ),
+                        "link": reverse_lazy("admin:showcase_project_changelist"),
+                        "permission": is_admin_user,
+                    },
+                    {
+                        "title": _("Мои проекты"),
+                        "icon": "folder_open",
+                        "link": reverse_lazy("admin:showcase_project_changelist"),
+                        "permission": is_curator_user,
                     },
                     {
                         "title": _("Записи студентов"),
                         "icon": "groups",
-                        "link": reverse_lazy(
-                            "admin:showcase_projectenrollment_changelist"
-                        ),
+                        "link": reverse_lazy("admin:showcase_projectenrollment_changelist"),
+                        "permission": is_admin_user,
+                    },
+                    {
+                        "title": _("Мои студенты"),
+                        "icon": "groups",
+                        "link": reverse_lazy("admin:showcase_projectenrollment_changelist"),
+                        "permission": is_curator_user,
                     },
                 ],
             },
@@ -207,16 +223,14 @@ UNFOLD = {
                     {
                         "title": _("Категории фильтров"),
                         "icon": "filter_alt",
-                        "link": reverse_lazy(
-                            "admin:showcase_filtercategory_changelist"
-                        ),
+                        "link": reverse_lazy("admin:showcase_filtercategory_changelist"),
+                        "permission": is_admin_user,
                     },
                     {
                         "title": _("Опции фильтров"),
                         "icon": "tune",
-                        "link": reverse_lazy(
-                            "admin:showcase_filteroption_changelist"
-                        ),
+                        "link": reverse_lazy("admin:showcase_filteroption_changelist"),
+                        "permission": is_admin_user,
                     },
                 ],
             },
@@ -228,16 +242,14 @@ UNFOLD = {
                     {
                         "title": _("Задачи"),
                         "icon": "task_alt",
-                        "link": reverse_lazy(
-                            "admin:tasks_task_changelist"
-                        ),
+                        "link": reverse_lazy("admin:tasks_task_changelist"),
+                        "permission": is_admin_user,
                     },
                     {
                         "title": _("Категории задач"),
                         "icon": "category",
-                        "link": reverse_lazy(
-                            "admin:tasks_taskcategory_changelist"
-                        ),
+                        "link": reverse_lazy("admin:tasks_taskcategory_changelist"),
+                        "permission": is_admin_user,
                     },
                 ],
             },
@@ -249,44 +261,38 @@ UNFOLD = {
                     {
                         "title": _("Компании-партнёры"),
                         "icon": "business",
-                        "link": reverse_lazy(
-                            "admin:users_partner_changelist"
-                        ),
+                        "link": reverse_lazy("admin:users_partner_changelist"),
+                        "permission": is_admin_user,
                     },
                     {
                         "title": _("Связи с партнёрами"),
                         "icon": "handshake",
-                        "link": reverse_lazy(
-                            "admin:users_partnerrepresentative_changelist"
-                        ),
+                        "link": reverse_lazy("admin:users_partnerrepresentative_changelist"),
+                        "permission": is_admin_user,
                     },
                     {
                         "title": _("Факультеты"),
                         "icon": "account_balance",
-                        "link": reverse_lazy(
-                            "admin:users_faculty_changelist"
-                        ),
+                        "link": reverse_lazy("admin:users_faculty_changelist"),
+                        "permission": is_admin_user,
                     },
                     {
                         "title": _("Направления подготовки"),
                         "icon": "school",
-                        "link": reverse_lazy(
-                            "admin:users_specialty_changelist"
-                        ),
+                        "link": reverse_lazy("admin:users_specialty_changelist"),
+                        "permission": is_admin_user,
                     },
                     {
                         "title": _("Кафедры"),
                         "icon": "domain",
-                        "link": reverse_lazy(
-                            "admin:users_department_changelist"
-                        ),
+                        "link": reverse_lazy("admin:users_department_changelist"),
+                        "permission": is_admin_user,
                     },
                     {
                         "title": _("Учебные группы"),
                         "icon": "groups",
-                        "link": reverse_lazy(
-                            "admin:users_group_changelist"
-                        ),
+                        "link": reverse_lazy("admin:users_group_changelist"),
+                        "permission": is_admin_user,
                     },
                 ],
             },
@@ -298,51 +304,57 @@ UNFOLD = {
                     {
                         "title": _("Все пользователи"),
                         "icon": "people",
-                        "link": reverse_lazy(
-                            "admin:users_user_changelist"
-                        ),
+                        "link": reverse_lazy("admin:users_user_changelist"),
+                        "permission": is_admin_user,
                     },
                     {
                         "title": _("Студенты"),
                         "icon": "school",
-                        "link": reverse_lazy(
-                            "admin:users_studentproxy_changelist"
-                        ),
+                        "link": reverse_lazy("admin:users_studentproxy_changelist"),
+                        "permission": is_admin_user,
                     },
                     {
                         "title": _("Кураторы"),
                         "icon": "person",
-                        "link": reverse_lazy(
-                            "admin:users_curatorproxy_changelist"
-                        ),
+                        "link": reverse_lazy("admin:users_curatorproxy_changelist"),
+                        "permission": is_admin_user,
                     },
                     {
                         "title": _("Руководители направлений"),
                         "icon": "supervisor_account",
-                        "link": reverse_lazy(
-                            "admin:users_directionheadproxy_changelist"
-                        ),
+                        "link": reverse_lazy("admin:users_directionheadproxy_changelist"),
+                        "permission": is_admin_user,
                     },
                     {
                         "title": _("Деканы"),
                         "icon": "account_balance",
-                        "link": reverse_lazy(
-                            "admin:users_deanproxy_changelist"
-                        ),
+                        "link": reverse_lazy("admin:users_deanproxy_changelist"),
+                        "permission": is_admin_user,
                     },
                     {
                         "title": _("Представители партнёров"),
                         "icon": "business_center",
-                        "link": reverse_lazy(
-                            "admin:users_partnerproxy_changelist"
-                        ),
+                        "link": reverse_lazy("admin:users_partnerproxy_changelist"),
+                        "permission": is_admin_user,
                     },
                     {
                         "title": _("Начальники ЦПД"),
                         "icon": "admin_panel_settings",
-                        "link": reverse_lazy(
-                            "admin:users_adminproxy_changelist"
-                        ),
+                        "link": reverse_lazy("admin:users_adminproxy_changelist"),
+                        "permission": is_admin_user,
+                    },
+                ],
+            },
+            {
+                "title": _("История действий"),
+                "separator": True,
+                "collapsible": False,
+                "items": [
+                    {
+                        "title": _("Журнал действий"),
+                        "icon": "history",
+                        "link": reverse_lazy("admin:audit_auditentry_changelist"),
+                        "permission": is_admin_user,
                     },
                 ],
             },

@@ -1,10 +1,12 @@
 from django.contrib import admin
 from unfold.admin import ModelAdmin, TabularInline
 
+from users.admin_permissions import AdminOnlyMixin
+
 from .models import Task, TaskAssignment, TaskCategory, TaskSkill
 
 
-class NoActionsAdminMixin:
+class NoActionsAdminMixin(AdminOnlyMixin):
     actions = None
 
 

@@ -8,6 +8,12 @@ from django.urls import reverse
 from django.utils.html import format_html
 from unfold.admin import ModelAdmin, TabularInline
 
+from users.admin_permissions import (
+    AdminOnlyMixin,
+    is_admin_user,
+    is_curator_user,
+)
+
 from .models import (
     FilterCategory,
     FilterOption,
@@ -88,6 +94,30 @@ class ProjectListItemInline(TabularInline):
     verbose_name = "Элемент проекта"
     verbose_name_plural = "Задачи и технологии"
 
+    def _has_project_access(self, request, obj):
+        return bool(
+            obj
+            and (
+                is_admin_user(request)
+                or (
+                    is_curator_user(request)
+                    and obj.curator_id == request.user.pk
+                )
+            )
+        )
+
+    def has_view_permission(self, request, obj=None):
+        return self._has_project_access(request, obj)
+
+    def has_add_permission(self, request, obj=None):
+        return self._has_project_access(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._has_project_access(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return self._has_project_access(request, obj)
+
 
 class ProjectEnrollmentInline(TabularInline):
     model = ProjectEnrollment
@@ -95,7 +125,7 @@ class ProjectEnrollmentInline(TabularInline):
     can_delete = False
     show_change_link = False
     fields = (
-        "student_link",
+        "student_name",
         "student_email",
         "student_group",
         "student_course",
@@ -115,15 +145,27 @@ class ProjectEnrollmentInline(TabularInline):
     def has_add_permission(self, request, obj=None):
         return False
 
+    def has_change_permission(self, request, obj=None):
+        return False
+
     def has_delete_permission(self, request, obj=None):
         return False
 
     def has_view_permission(self, request, obj=None):
-        return True
+        return bool(
+            obj
+            and (
+                is_admin_user(request)
+                or (
+                    is_curator_user(request)
+                    and obj.curator_id == request.user.pk
+                )
+            )
+        )
 
     @admin.display(description="Студент")
-    def student_link(self, obj):
-        return student_admin_link(obj.student)
+    def student_name(self, obj):
+        return obj.student.get_full_name() or obj.student.email
 
     @admin.display(description="Email")
     def student_email(self, obj):
@@ -150,7 +192,7 @@ class FilterOptionInline(TabularInline):
 
 
 @admin.register(FilterCategory)
-class FilterCategoryAdmin(ModelAdmin):
+class FilterCategoryAdmin(AdminOnlyMixin, ModelAdmin):
     actions = None
     list_display = ("name", "options_count", "is_active")
     list_editable = ("is_active",)
@@ -173,7 +215,7 @@ class FilterCategoryAdmin(ModelAdmin):
 
 
 @admin.register(FilterOption)
-class FilterOptionAdmin(ModelAdmin):
+class FilterOptionAdmin(AdminOnlyMixin, ModelAdmin):
     actions = None
     list_display = ("name", "category", "is_active")
     list_editable = ("is_active",)
@@ -187,7 +229,7 @@ class FilterOptionAdmin(ModelAdmin):
 
 
 @admin.register(ProjectApplication)
-class ProjectApplicationAdmin(ModelAdmin):
+class ProjectApplicationAdmin(AdminOnlyMixin, ModelAdmin):
     actions = None
     list_display = (
         "id",
@@ -335,6 +377,7 @@ class ProjectApplicationAdmin(ModelAdmin):
 @admin.register(Project)
 class ProjectAdmin(ModelAdmin):
     actions = None
+
     list_display = (
         "id",
         "title",
@@ -347,8 +390,10 @@ class ProjectAdmin(ModelAdmin):
         "is_active",
         "updated_at",
     )
+
     list_display_links = ("title",)
     list_editable = ("internship", "is_active")
+
     list_filter = (
         "is_active",
         "internship",
@@ -359,6 +404,7 @@ class ProjectAdmin(ModelAdmin):
         "curator",
         "specialties",
     )
+
     search_fields = (
         "title",
         "short_description",
@@ -372,6 +418,7 @@ class ProjectAdmin(ModelAdmin):
         "curator__first_name",
         "curator__last_name",
     )
+
     autocomplete_fields = (
         "theme",
         "specialties",
@@ -381,9 +428,11 @@ class ProjectAdmin(ModelAdmin):
         "partner",
         "curator",
     )
+
     date_hierarchy = "created_at"
     ordering = ("-created_at", "-pk")
     list_per_page = 25
+
     list_select_related = (
         "theme",
         "campus",
@@ -391,12 +440,18 @@ class ProjectAdmin(ModelAdmin):
         "partner",
         "curator",
     )
-    inlines = (ProjectListItemInline, ProjectEnrollmentInline)
+
+    inlines = (
+        ProjectListItemInline,
+        ProjectEnrollmentInline,
+    )
+
     readonly_fields = (
         "created_at",
         "updated_at",
         "enrollment_summary",
     )
+
     save_on_top = True
 
     fieldsets = (
@@ -454,13 +509,51 @@ class ProjectAdmin(ModelAdmin):
         ),
     )
 
-    def get_queryset(self, request):
-        enrollment_queryset = ProjectEnrollment.objects.select_related(
-            "student",
-            "student__student_profile__group",
+    def has_module_permission(self, request):
+        return (
+            is_admin_user(request)
+            or is_curator_user(request)
         )
 
-        return (
+    def has_view_permission(self, request, obj=None):
+        if is_admin_user(request):
+            return True
+
+        if is_curator_user(request):
+            return (
+                obj is None
+                or obj.curator_id == request.user.pk
+            )
+
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        if is_admin_user(request):
+            return True
+
+        if is_curator_user(request):
+            return (
+                obj is None
+                or obj.curator_id == request.user.pk
+            )
+
+        return False
+
+    def has_add_permission(self, request):
+        return is_admin_user(request)
+
+    def has_delete_permission(self, request, obj=None):
+        return is_admin_user(request)
+
+    def get_queryset(self, request):
+        enrollment_queryset = (
+            ProjectEnrollment.objects.select_related(
+                "student",
+                "student__student_profile__group",
+            )
+        )
+
+        queryset = (
             super()
             .get_queryset(request)
             .select_related(
@@ -474,43 +567,180 @@ class ProjectAdmin(ModelAdmin):
                 "specialties",
                 "courses",
                 "list_items",
-                Prefetch("enrollments", queryset=enrollment_queryset),
+                Prefetch(
+                    "enrollments",
+                    queryset=enrollment_queryset,
+                ),
             )
-            .annotate(enrollment_total=Count("enrollments", distinct=True))
+            .annotate(
+                enrollment_total=Count(
+                    "enrollments",
+                    distinct=True,
+                )
+            )
         )
+
+        if is_curator_user(request):
+            queryset = queryset.filter(
+                curator=request.user
+            )
+
+        return queryset
+
+    def get_fieldsets(self, request, obj=None):
+        if is_curator_user(request):
+            return (
+                (
+                    "Основная информация",
+                    {
+                        "fields": (
+                            "title",
+                            "short_description",
+                            ("is_active", "internship"),
+                        )
+                    },
+                ),
+                (
+                    "Описание проекта",
+                    {
+                        "fields": (
+                            "relevance",
+                            "problem",
+                            "goal",
+                            "tasks",
+                            "expected_result",
+                        )
+                    },
+                ),
+                (
+                    "Направления и параметры",
+                    {
+                        "fields": (
+                            "theme",
+                            "specialties",
+                            "difficulty",
+                            "courses",
+                        )
+                    },
+                ),
+                (
+                    "Место проведения",
+                    {
+                        "fields": (
+                            "campus",
+                            "location_address",
+                        )
+                    },
+                ),
+                (
+                    "Запись студентов",
+                    {
+                        "fields": (
+                            "spots_remaining",
+                            "enrollment_summary",
+                        )
+                    },
+                ),
+                (
+                    "Системная информация",
+                    {
+                        "fields": (
+                            "created_at",
+                            "updated_at",
+                        ),
+                        "classes": ("collapse",),
+                    },
+                ),
+            )
+
+        return super().get_fieldsets(request, obj)
+
+    def get_autocomplete_fields(self, request):
+        if is_curator_user(request):
+            return ()
+
+        return super().get_autocomplete_fields(request)
+
+    def get_list_display(self, request):
+        if is_curator_user(request):
+            return (
+                "title",
+                "enrollment_count",
+                "spots_remaining",
+                "internship",
+                "is_active",
+                "updated_at",
+            )
+
+        return super().get_list_display(request)
+
+    def get_list_filter(self, request):
+        if is_curator_user(request):
+            return (
+                "is_active",
+                "internship",
+                "theme",
+                "campus",
+                "difficulty",
+            )
+
+        return super().get_list_filter(request)
 
     @admin.display(description="Направления")
     def display_specialties(self, obj):
         return ", ".join(
-            specialty.code for specialty in obj.specialties.all()
+            specialty.code
+            for specialty in obj.specialties.all()
         ) or "—"
 
-    @admin.display(description="Записано студентов", ordering="enrollment_total")
+    @admin.display(
+        description="Записано студентов",
+        ordering="enrollment_total",
+    )
     def enrollment_count(self, obj):
         return obj.enrollment_total
 
     @admin.display(description="Участники")
     def enrollment_summary(self, obj):
         count = obj.enrollment_total
+
         if count == 0:
             return "Пока никто не записался"
+
         return f"Записано студентов: {count}"
 
 
+class CuratorProjectFilter(admin.SimpleListFilter):
+    title = "Проект"
+    parameter_name = "project"
+
+    def lookups(self, request, model_admin):
+        return Project.objects.filter(
+            curator=request.user,
+        ).order_by("title").values_list("pk", "title")
+
+    def queryset(self, request, queryset):
+        if self.value():
+            return queryset.filter(project_id=self.value())
+
+        return queryset
 
 
 @admin.register(ProjectEnrollment)
 class ProjectEnrollmentAdmin(ModelAdmin):
     actions = None
+
     list_display = (
-        "student_link",
+        "student_name",
         "student_email",
         "student_group",
         "student_course",
         "project",
         "created_at",
     )
+
     list_filter = ("project", "created_at")
+
     search_fields = (
         "student__email",
         "student__first_name",
@@ -519,26 +749,53 @@ class ProjectEnrollmentAdmin(ModelAdmin):
         "student__student_profile__group__name",
         "project__title",
     )
+
     list_select_related = ("student", "project")
+
     date_hierarchy = "created_at"
     ordering = ("-created_at", "-pk")
     list_per_page = 50
+
     fields = (
         "project",
-        "student_link",
+        "student_name",
         "student_email",
         "student_group",
         "student_course",
         "created_at",
     )
+
     readonly_fields = fields
 
-    def get_queryset(self, request):
-        return super().get_queryset(request).select_related(
-            "project",
-            "student",
-            "student__student_profile__group",
+    def has_module_permission(self, request):
+        return (
+            is_admin_user(request)
+            or is_curator_user(request)
         )
+
+    def has_view_permission(self, request, obj=None):
+        if is_admin_user(request):
+            return True
+
+        if is_curator_user(request):
+            return (
+                obj is None
+                or obj.project.curator_id == request.user.pk
+            )
+
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        if is_admin_user(request):
+            return True
+
+        if is_curator_user(request):
+            return (
+                obj is None
+                or obj.project.curator_id == request.user.pk
+            )
+
+        return False
 
     def has_add_permission(self, request):
         return False
@@ -546,18 +803,61 @@ class ProjectEnrollmentAdmin(ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return False
 
-    @admin.display(description="Студент", ordering="student__last_name")
-    def student_link(self, obj):
-        return student_admin_link(obj.student)
+    def get_list_filter(self, request):
+        if is_curator_user(request):
+            return (
+                CuratorProjectFilter,
+                "created_at",
+            )
 
-    @admin.display(description="Email", ordering="student__email")
+        return super().get_list_filter(request)
+
+    def get_queryset(self, request):
+        queryset = (
+            super()
+            .get_queryset(request)
+            .select_related(
+                "project",
+                "student",
+                "student__student_profile__group",
+            )
+        )
+
+        if is_curator_user(request):
+            queryset = queryset.filter(
+                project__curator=request.user
+            )
+
+        return queryset
+
+    @admin.display(
+        description="Студент",
+        ordering="student__last_name",
+    )
+    def student_name(self, obj):
+        return (
+            obj.student.get_full_name()
+            or obj.student.email
+        )
+
+    @admin.display(
+        description="Email",
+        ordering="student__email",
+    )
     def student_email(self, obj):
         return obj.student.email
 
-    @admin.display(description="Группа", ordering="student__student_profile__group__name")
+    @admin.display(
+        description="Группа",
+        ordering="student__student_profile__group__name",
+    )
     def student_group(self, obj):
         return get_student_group(obj.student)
 
-    @admin.display(description="Курс", ordering="student__student_profile__course")
+    @admin.display(
+        description="Курс",
+        ordering="student__student_profile__course",
+    )
     def student_course(self, obj):
         return get_student_course(obj.student)
+

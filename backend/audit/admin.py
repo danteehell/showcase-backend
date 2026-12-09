@@ -1,4 +1,4 @@
-﻿import json
+import json
 
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -9,12 +9,14 @@ from django.urls import path, reverse
 from django.utils.html import format_html
 from unfold.admin import ModelAdmin
 
+from users.admin_permissions import AdminOnlyMixin
+
 from .models import AuditEntry
 from .services import redo_entry, undo_entry
 
 
 @admin.register(AuditEntry)
-class AuditEntryAdmin(ModelAdmin):
+class AuditEntryAdmin(AdminOnlyMixin, ModelAdmin):
     list_display = (
         "created_at",
         "actor",

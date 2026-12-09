@@ -3,6 +3,8 @@ from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import UserChangeForm, UserCreationForm
 from unfold.admin import ModelAdmin, StackedInline
 
+from .admin_permissions import AdminOnlyMixin
+
 from .models import (
     AdminProxy,
     CuratorProfile,
@@ -22,7 +24,7 @@ from .models import (
 )
 
 
-class NoActionsAdminMixin:
+class NoActionsAdminMixin(AdminOnlyMixin):
     actions = None
 
 
@@ -58,7 +60,7 @@ class PartnerRepresentativeInline(StackedInline):
 class CustomUserCreationForm(UserCreationForm):
     class Meta(UserCreationForm.Meta):
         model = User
-        fields = ("email", "role")
+        fields = ("email", "last_name", "first_name", "middle_name", "role")
 
 
 class CustomUserChangeForm(UserChangeForm):
@@ -151,7 +153,7 @@ class PartnerRepresentativeAdmin(NoActionsAdminMixin, ModelAdmin):
 
 
 @admin.register(User)
-class CustomUserAdmin(BaseUserAdmin, ModelAdmin):
+class CustomUserAdmin(AdminOnlyMixin, BaseUserAdmin, ModelAdmin):
     form = CustomUserChangeForm
     add_form = CustomUserCreationForm
 
@@ -212,6 +214,17 @@ class CustomUserAdmin(BaseUserAdmin, ModelAdmin):
 
     readonly_fields = ("last_login", "date_joined")
 
+    def save_model(self, request, obj, form, change):
+        obj.is_staff = bool(
+            obj.is_superuser
+            or obj.role in (
+                User.Roles.ADMIN,
+                User.Roles.CURATOR,
+            )
+        )
+
+        super().save_model(request, obj, form, change)
+
     def get_queryset(self, request):
         return super().get_queryset(request).prefetch_related(
             "project_enrollments__project",
@@ -267,7 +280,7 @@ class RoleProxyAdmin(CustomUserAdmin):
             None,
             {
                 "classes": ("wide",),
-                "fields": ("email", "password1", "password2"),
+                "fields": ("email", "last_name", "first_name", "middle_name", "password1", "password2"),
             },
         ),
     )

@@ -7,6 +7,13 @@ class CustomUserManager(BaseUserManager):
         if not email:
             raise ValueError("Email обязателен")
         email = self.normalize_email(email)
+
+        if (
+            extra_fields.get("role") in ("admin", "curator")
+            or extra_fields.get("is_superuser")
+        ):
+            extra_fields["is_staff"] = True
+
         user = self.model(email=email, **extra_fields)
         user.set_password(password)
         user.save(using=self._db)
