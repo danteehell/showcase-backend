@@ -48,6 +48,7 @@ CORS_ALLOW_CREDENTIALS = True
 
 INSTALLED_APPS = [
     "unfold",
+    "unfold.contrib.filters",
     "corsheaders",
     "django.contrib.admin",
     "django.contrib.auth",
