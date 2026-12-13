@@ -1,4 +1,3 @@
-
 from rest_framework import serializers
 
 from users.models import Partner, Specialty, User
@@ -14,6 +13,17 @@ from .models import (
 
 class ProjectApplicationSerializer(serializers.ModelSerializer):
     applicant_email = serializers.ReadOnlyField(source="applicant.email")
+
+    type = serializers.PrimaryKeyRelatedField(
+        queryset=FilterOption.objects.filter(category__name="Тип"),
+        required=False,
+        allow_null=True,
+    )
+    theme = serializers.PrimaryKeyRelatedField(
+        queryset=FilterOption.objects.filter(category__name="Тематика"),
+        required=False,
+        allow_null=True,
+    )
 
     specialties = serializers.PrimaryKeyRelatedField(
         many=True,
@@ -31,15 +41,27 @@ class ProjectApplicationSerializer(serializers.ModelSerializer):
             "rejection_reason_choice",
             "rejection_reason_text",
             "title",
+            "short_description",
             "relevance",
             "problem",
             "goal",
             "tasks",
             "expected_result",
+            "type",
+            "theme",
             "specialties",
+            "duration",
+            "first_name",
+            "workplace",
+            "contact_email",
+            "phone",
+            "mag_profile",
+            "telegram_profile",
+            "preliminary_budget",
             "created_at",
             "updated_at",
         ]
+
         read_only_fields = [
             "id",
             "applicant",
@@ -51,12 +73,37 @@ class ProjectApplicationSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
 
+    def validate(self, attrs):
+        errors = {}
+
+        expected_categories = {
+            "type": "Тип",
+            "theme": "Тематика",
+        }
+
+        for field, category_name in expected_categories.items():
+            option = attrs.get(
+                field,
+                getattr(self.instance, field, None) if self.instance else None,
+            )
+
+            if option and option.category.name != category_name:
+                errors[field] = (
+                    f"Выберите опцию из категории «{category_name}»."
+                )
+
+        if errors:
+            raise serializers.ValidationError(errors)
+
+        return attrs
+
 
 class ProjectListItemSerializer(serializers.ModelSerializer):
     type = serializers.CharField(
         source="get_type_display",
         read_only=True,
     )
+
     type_code = serializers.ChoiceField(
         source="type",
         choices=ProjectListItem.TYPES,
@@ -64,15 +111,36 @@ class ProjectListItemSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ProjectListItem
-        fields = ["type", "type_code", "text"]
+        fields = [
+            "type",
+            "type_code",
+            "text",
+        ]
 
 
 class ProjectSerializer(serializers.ModelSerializer):
+    type = serializers.CharField(
+        source="type.name",
+        read_only=True,
+        allow_null=True,
+    )
+
+    type_id = serializers.PrimaryKeyRelatedField(
+        source="type",
+        queryset=FilterOption.objects.select_related("category").filter(
+            category__name="Тип"
+        ),
+        required=False,
+        allow_null=True,
+        write_only=True,
+    )
+
     theme = serializers.CharField(
         source="theme.name",
         read_only=True,
         allow_null=True,
     )
+
     theme_id = serializers.PrimaryKeyRelatedField(
         source="theme",
         queryset=FilterOption.objects.select_related("category").filter(
@@ -88,6 +156,7 @@ class ProjectSerializer(serializers.ModelSerializer):
         read_only=True,
         slug_field="name",
     )
+
     specialty_ids = serializers.PrimaryKeyRelatedField(
         source="specialties",
         many=True,
@@ -101,6 +170,7 @@ class ProjectSerializer(serializers.ModelSerializer):
         read_only=True,
         allow_null=True,
     )
+
     campus_id = serializers.PrimaryKeyRelatedField(
         source="campus",
         queryset=FilterOption.objects.select_related("category").filter(
@@ -116,6 +186,7 @@ class ProjectSerializer(serializers.ModelSerializer):
         read_only=True,
         slug_field="name",
     )
+
     course_ids = serializers.PrimaryKeyRelatedField(
         source="courses",
         many=True,
@@ -131,6 +202,7 @@ class ProjectSerializer(serializers.ModelSerializer):
         read_only=True,
         allow_null=True,
     )
+
     difficulty_id = serializers.PrimaryKeyRelatedField(
         source="difficulty",
         queryset=FilterOption.objects.select_related("category").filter(
@@ -146,6 +218,7 @@ class ProjectSerializer(serializers.ModelSerializer):
         read_only=True,
         allow_null=True,
     )
+
     partner_id = serializers.PrimaryKeyRelatedField(
         source="partner",
         queryset=Partner.objects.all(),
@@ -155,6 +228,7 @@ class ProjectSerializer(serializers.ModelSerializer):
     )
 
     curator = serializers.SerializerMethodField()
+
     curator_id = serializers.PrimaryKeyRelatedField(
         source="curator",
         queryset=User.objects.filter(role=User.Roles.CURATOR),
@@ -167,6 +241,7 @@ class ProjectSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Project
+
         fields = [
             "id",
             "title",
@@ -176,6 +251,8 @@ class ProjectSerializer(serializers.ModelSerializer):
             "goal",
             "tasks",
             "expected_result",
+            "type",
+            "type_id",
             "theme",
             "theme_id",
             "specialties",
@@ -193,11 +270,20 @@ class ProjectSerializer(serializers.ModelSerializer):
             "curator_id",
             "internship",
             "spots_remaining",
+            "duration",
+            "first_name",
+            "workplace",
+            "contact_email",
+            "phone",
+            "mag_profile",
+            "telegram_profile",
+            "preliminary_budget",
             "is_active",
             "created_at",
             "updated_at",
             "technologies",
         ]
+
         read_only_fields = [
             "id",
             "created_at",
@@ -221,6 +307,7 @@ class ProjectSerializer(serializers.ModelSerializer):
         errors = {}
 
         expected_categories = {
+            "type": "Тип",
             "theme": "Тематика",
             "campus": "Локация",
             "difficulty": "Сложность",
@@ -268,7 +355,10 @@ class ProjectSerializer(serializers.ModelSerializer):
 class FilterOptionSerializer(serializers.ModelSerializer):
     class Meta:
         model = FilterOption
-        fields = ["id", "name"]
+        fields = [
+            "id",
+            "name",
+        ]
 
 
 class FilterCategorySerializer(serializers.ModelSerializer):
@@ -279,10 +369,18 @@ class FilterCategorySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = FilterCategory
-        fields = ["id", "name", "options"]
+        fields = [
+            "id",
+            "name",
+            "options",
+        ]
 
 
 class PartnerSerializer(serializers.ModelSerializer):
     class Meta:
         model = Partner
-        fields = ["id", "name", "website"]
+        fields = [
+            "id",
+            "name",
+            "website",
+        ]

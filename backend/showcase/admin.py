@@ -1,12 +1,15 @@
 import logging
 
 from django.contrib import admin, messages
-from django.core.exceptions import ValidationError
-from django.db import transaction
 from django.db.models import Count, Prefetch
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from django.utils.html import format_html
+
 from unfold.admin import ModelAdmin, TabularInline
+from unfold.contrib.filters.admin import (
+    AutocompleteSelectFilter,
+    AutocompleteSelectMultipleFilter,
+)
 
 from users.admin_permissions import (
     AdminOnlyMixin,
@@ -23,17 +26,12 @@ from .models import (
     ProjectListItem,
 )
 
-from unfold.contrib.filters.admin import (
-    AutocompleteSelectFilter,
-    AutocompleteSelectMultipleFilter,
-)
-
 
 logger = logging.getLogger(__name__)
 
 admin.site.site_header = "Управление проектами"
 admin.site.site_title = "Управление проектами"
-admin.site.index_title = "Панель управления проектами"
+admin.site.index_title = "Панель управления"
 
 
 def get_student_profile(student):
@@ -62,24 +60,44 @@ def get_student_course(student):
 
 
 def student_admin_link(student):
-    url = reverse("admin:users_user_change", args=[student.pk])
-    return format_html('<a href="{}">{}</a>', url, student.get_full_name())
+    url = reverse(
+        "admin:users_user_change",
+        args=[student.pk],
+    )
+
+    return format_html(
+        '<a href="{}">{}</a>',
+        url,
+        student.get_full_name() or student.email,
+    )
 
 
 def create_project_from_application(application):
     project = Project.objects.create(
         title=application.title,
-        short_description=(application.relevance or "")[:150],
+        short_description=application.short_description,
         relevance=application.relevance,
         problem=application.problem,
         goal=application.goal,
         tasks=application.tasks,
         expected_result=application.expected_result,
+        type=application.type,
+        theme=application.theme,
+        duration=application.duration,
+        first_name=application.first_name,
+        workplace=application.workplace,
+        contact_email=application.contact_email,
+        phone=application.phone,
+        mag_profile=application.mag_profile,
+        telegram_profile=application.telegram_profile,
+        preliminary_budget=application.preliminary_budget,
         spots_remaining=0,
         is_active=True,
     )
 
-    project.specialties.set(application.specialties.all())
+    project.specialties.set(
+        application.specialties.all()
+    )
 
     if application.tasks and application.tasks.strip():
         ProjectListItem.objects.create(
@@ -129,6 +147,7 @@ class ProjectEnrollmentInline(TabularInline):
     extra = 0
     can_delete = False
     show_change_link = False
+
     fields = (
         "student_name",
         "student_email",
@@ -136,6 +155,7 @@ class ProjectEnrollmentInline(TabularInline):
         "student_course",
         "created_at",
     )
+
     readonly_fields = fields
     ordering = ("-created_at",)
     verbose_name = "Записавшийся студент"
@@ -170,7 +190,10 @@ class ProjectEnrollmentInline(TabularInline):
 
     @admin.display(description="Студент")
     def student_name(self, obj):
-        return obj.student.get_full_name() or obj.student.email
+        return (
+            obj.student.get_full_name()
+            or obj.student.email
+        )
 
     @admin.display(description="Email")
     def student_email(self, obj):
@@ -194,12 +217,16 @@ class FilterOptionInline(TabularInline):
     verbose_name_plural = "Опции категории"
 
 
-
-
 @admin.register(FilterCategory)
 class FilterCategoryAdmin(AdminOnlyMixin, ModelAdmin):
     actions = None
-    list_display = ("name", "options_count", "is_active")
+
+    list_display = (
+        "name",
+        "options_count",
+        "is_active",
+    )
+
     list_editable = ("is_active",)
     list_filter = ("is_active",)
     search_fields = ("name",)
@@ -212,17 +239,24 @@ class FilterCategoryAdmin(AdminOnlyMixin, ModelAdmin):
             _options_count=Count("options", distinct=True)
         )
 
-    @admin.display(description="Количество опций", ordering="_options_count")
+    @admin.display(
+        description="Количество опций",
+        ordering="_options_count",
+    )
     def options_count(self, obj):
         return obj._options_count
-
-
 
 
 @admin.register(FilterOption)
 class FilterOptionAdmin(AdminOnlyMixin, ModelAdmin):
     actions = None
-    list_display = ("name", "category", "is_active")
+
+    list_display = (
+        "name",
+        "category",
+        "is_active",
+    )
+
     list_editable = ("is_active",)
     list_filter = ("category", "is_active")
     search_fields = ("name", "category__name")
@@ -232,10 +266,10 @@ class FilterOptionAdmin(AdminOnlyMixin, ModelAdmin):
     list_per_page = 50
 
 
-
 @admin.register(ProjectApplication)
 class ProjectApplicationAdmin(AdminOnlyMixin, ModelAdmin):
     actions = None
+
     list_display = (
         "id",
         "title",
@@ -246,8 +280,18 @@ class ProjectApplicationAdmin(AdminOnlyMixin, ModelAdmin):
         "status_badge",
         "created_at",
     )
+
     list_display_links = ("title",)
-    list_filter = ("status", "created_at", "rejection_reason_choice")
+
+    list_filter = (
+        "status",
+        "created_at",
+        "rejection_reason_choice",
+        "type",
+        "theme",
+        "duration",
+    )
+
     search_fields = (
         "title",
         "relevance",
@@ -258,6 +302,7 @@ class ProjectApplicationAdmin(AdminOnlyMixin, ModelAdmin):
         "applicant__middle_name",
         "applicant__student_profile__group__name",
     )
+
     date_hierarchy = "created_at"
     ordering = ("-created_at", "-pk")
     list_per_page = 25
@@ -269,12 +314,23 @@ class ProjectApplicationAdmin(AdminOnlyMixin, ModelAdmin):
         "rejection_reason_choice",
         "rejection_reason_text",
         "title",
+        "short_description",
         "relevance",
         "problem",
         "goal",
         "tasks",
         "expected_result",
+        "type",
+        "theme",
         "specialties",
+        "duration",
+        "first_name",
+        "workplace",
+        "contact_email",
+        "phone",
+        "mag_profile",
+        "telegram_profile",
+        "preliminary_budget",
         "created_at",
         "updated_at",
     )
@@ -283,34 +339,65 @@ class ProjectApplicationAdmin(AdminOnlyMixin, ModelAdmin):
         (
             "Заявитель и статус",
             {
+                "classes": ("collapse",),
                 "fields": (
                     "applicant",
                     "status",
-                    ("created_at", "updated_at"),
-                )
+                    "first_name",
+                    "workplace",
+                    "contact_email",
+                    "phone",
+                    "mag_profile",
+                    "telegram_profile",
+                ),
             },
         ),
         (
             "Описание проекта",
             {
+                "classes": ("collapse",),
                 "fields": (
                     "title",
+                    "short_description",
                     "relevance",
                     "problem",
                     "goal",
                     "tasks",
                     "expected_result",
-                )
+                ),
             },
         ),
-        ("Требуемые направления подготовки", {"fields": ("specialties",)}),
+        (
+            "Тип и параметры проекта",
+            {
+                "classes": ("collapse",),
+                "fields": (
+                    "type",
+                    "theme",
+                    "specialties",
+                    "duration",
+                    "preliminary_budget",
+                ),
+            },
+        ),
         (
             "Решение по заявке",
             {
+                "classes": ("collapse",),
                 "fields": (
                     "rejection_reason_choice",
                     "rejection_reason_text",
-                )
+                ),
+            },
+        ),
+        (
+            "Системная информация",
+            {
+                "classes": ("collapse",),
+                "fields": (
+                    "created_at",
+                    "updated_at",
+                ),
             },
         ),
     )
@@ -319,11 +406,19 @@ class ProjectApplicationAdmin(AdminOnlyMixin, ModelAdmin):
         return (
             super()
             .get_queryset(request)
-            .select_related("applicant", "applicant__student_profile__group")
+            .select_related(
+                "applicant",
+                "applicant__student_profile__group",
+                "type",
+                "theme",
+            )
             .prefetch_related("specialties")
         )
 
-    @admin.display(description="Заявитель", ordering="applicant__last_name")
+    @admin.display(
+        description="Заявитель",
+        ordering="applicant__last_name",
+    )
     def applicant_name(self, obj):
         return student_admin_link(obj.applicant)
 
@@ -331,7 +426,10 @@ class ProjectApplicationAdmin(AdminOnlyMixin, ModelAdmin):
     def applicant_group(self, obj):
         return get_student_group(obj.applicant)
 
-    @admin.display(description="Email", ordering="applicant__email")
+    @admin.display(
+        description="Email",
+        ordering="applicant__email",
+    )
     def applicant_email(self, obj):
         return obj.applicant.email
 
@@ -342,36 +440,56 @@ class ProjectApplicationAdmin(AdminOnlyMixin, ModelAdmin):
             for specialty in obj.specialties.all()
         ) or "Не указаны"
 
-    @admin.display(description="Статус", ordering="status")
+    @admin.display(
+        description="Статус",
+        ordering="status",
+    )
     def status_badge(self, obj):
         colors = {
-            ProjectApplication.Status.PENDING: ("#D97706", "#FFFBEB"),
-            ProjectApplication.Status.APPROVED: ("#059669", "#ECFDF5"),
-            ProjectApplication.Status.REJECTED: ("#DC2626", "#FEF2F2"),
+            ProjectApplication.Status.PENDING: (
+                "#D97706",
+                "#FFFBEB",
+            ),
+            ProjectApplication.Status.APPROVED: (
+                "#059669",
+                "#ECFDF5",
+            ),
+            ProjectApplication.Status.REJECTED: (
+                "#DC2626",
+                "#FEF2F2",
+            ),
         }
-        color, background = colors.get(obj.status, ("#6B7280", "#F3F4F6"))
+
+        color, background = colors.get(
+            obj.status,
+            ("#6B7280", "#F3F4F6"),
+        )
 
         return format_html(
-            '<span style="display:inline-block;padding:3px 9px;border-radius:999px;'
-            'color:{};background:{};font-weight:600;white-space:nowrap">{}</span>',
+            '<span style="display:inline-block;padding:3px 9px;'
+            'border-radius:999px;color:{};background:{};'
+            'font-weight:600;white-space:nowrap">{}</span>',
             color,
             background,
             obj.get_status_display(),
         )
 
-
-
-
     def has_delete_permission(self, request, obj=None):
         if obj and obj.status == ProjectApplication.Status.APPROVED:
             return False
+
         return super().has_delete_permission(request, obj)
 
     def delete_queryset(self, request, queryset):
-        if queryset.filter(status=ProjectApplication.Status.APPROVED).exists():
+        if queryset.filter(
+            status=ProjectApplication.Status.APPROVED
+        ).exists():
             self.message_user(
                 request,
-                "Нельзя удалять одобренные заявки: созданный проект не связан с заявкой в базе данных.",
+                (
+                    "Нельзя удалять одобренные заявки: "
+                    "созданный проект не связан с заявкой в базе данных."
+                ),
                 level=messages.ERROR,
             )
             return
@@ -386,6 +504,7 @@ class ProjectAdmin(ModelAdmin):
     list_display = (
         "id",
         "title",
+        "type",
         "partner",
         "curator",
         "display_specialties",
@@ -397,11 +516,15 @@ class ProjectAdmin(ModelAdmin):
     )
 
     list_display_links = ("title",)
-    list_editable = ("internship", "is_active")
+    list_editable = (
+        "internship",
+        "is_active",
+    )
 
     list_filter = (
         "is_active",
         "internship",
+        ("type", AutocompleteSelectFilter),
         ("theme", AutocompleteSelectFilter),
         "campus",
         "difficulty",
@@ -409,11 +532,7 @@ class ProjectAdmin(ModelAdmin):
         ("curator", AutocompleteSelectFilter),
         ("specialties", AutocompleteSelectMultipleFilter),
     )
-<<<<<<< HEAD
 
-=======
-    list_filter_submit = True
->>>>>>> 1cecf6abde87fbc52eec912c4df49e66ff76869e
     search_fields = (
         "title",
         "short_description",
@@ -422,6 +541,8 @@ class ProjectAdmin(ModelAdmin):
         "goal",
         "tasks",
         "expected_result",
+        "type__name",
+        "theme__name",
         "partner__name",
         "curator__email",
         "curator__first_name",
@@ -429,6 +550,7 @@ class ProjectAdmin(ModelAdmin):
     )
 
     autocomplete_fields = (
+        "type",
         "theme",
         "specialties",
         "campus",
@@ -443,6 +565,7 @@ class ProjectAdmin(ModelAdmin):
     list_per_page = 25
 
     list_select_related = (
+        "type",
         "theme",
         "campus",
         "difficulty",
@@ -467,53 +590,77 @@ class ProjectAdmin(ModelAdmin):
         (
             "Основная информация",
             {
+                "classes": ("collapse",),
                 "fields": (
                     "title",
                     "short_description",
                     ("is_active", "internship"),
-                )
+                ),
             },
         ),
         (
             "Описание проекта",
             {
+                "classes": ("collapse",),
                 "fields": (
                     "relevance",
                     "problem",
                     "goal",
                     "tasks",
                     "expected_result",
-                )
+                ),
             },
         ),
         (
             "Направления и параметры",
             {
+                "classes": ("collapse",),
                 "fields": (
+                    "type",
                     "theme",
                     "specialties",
                     "difficulty",
                     "courses",
-                )
+                ),
             },
         ),
         (
             "Место проведения",
-            {"fields": ("campus", "location_address")},
+            {
+                "fields": (
+                    "campus",
+                    "location_address",
+                ),
+            },
         ),
         (
             "Партнёрство и сопровождение",
-            {"fields": ("partner", "curator")},
+            {
+                "classes": ("collapse",),
+                "fields": (
+                    "partner",
+                    "curator",
+                ),
+            },
         ),
         (
             "Запись студентов",
-            {"fields": ("spots_remaining", "enrollment_summary")},
+            {
+                "fields": (
+                    "spots_remaining",
+                    "enrollment_summary",
+                ),
+                "classes": ("collapse",),
+            },
         ),
         (
             "Системная информация",
             {
-                "fields": ("created_at", "updated_at"),
                 "classes": ("collapse",),
+                "fields": (
+                    "created_at",
+                    "updated_at",
+                ),
             },
         ),
     )
@@ -566,6 +713,7 @@ class ProjectAdmin(ModelAdmin):
             super()
             .get_queryset(request)
             .select_related(
+                "type",
                 "theme",
                 "campus",
                 "difficulty",
@@ -602,62 +750,68 @@ class ProjectAdmin(ModelAdmin):
                 (
                     "Основная информация",
                     {
+                        "classes": ("collapse",),
                         "fields": (
                             "title",
                             "short_description",
                             ("is_active", "internship"),
-                        )
+                        ),
                     },
                 ),
                 (
                     "Описание проекта",
                     {
+                        "classes": ("collapse",),
                         "fields": (
                             "relevance",
                             "problem",
                             "goal",
                             "tasks",
                             "expected_result",
-                        )
+                        ),
                     },
                 ),
                 (
                     "Направления и параметры",
                     {
+                        "classes": ("collapse",),
                         "fields": (
+                            "type",
                             "theme",
                             "specialties",
                             "difficulty",
                             "courses",
-                        )
+                        ),
                     },
                 ),
                 (
                     "Место проведения",
                     {
+                        "classes": ("collapse",),
                         "fields": (
                             "campus",
                             "location_address",
-                        )
+                        ),
                     },
                 ),
                 (
                     "Запись студентов",
                     {
+                        "classes": ("collapse",),
                         "fields": (
                             "spots_remaining",
                             "enrollment_summary",
-                        )
+                        ),
                     },
                 ),
                 (
                     "Системная информация",
                     {
+                        "classes": ("collapse",),
                         "fields": (
                             "created_at",
                             "updated_at",
                         ),
-                        "classes": ("collapse",),
                     },
                 ),
             )
@@ -688,6 +842,7 @@ class ProjectAdmin(ModelAdmin):
             return (
                 "is_active",
                 "internship",
+                "type",
                 "theme",
                 "campus",
                 "difficulty",
@@ -726,11 +881,16 @@ class CuratorProjectFilter(admin.SimpleListFilter):
     def lookups(self, request, model_admin):
         return Project.objects.filter(
             curator=request.user,
-        ).order_by("title").values_list("pk", "title")
+        ).order_by("title").values_list(
+            "pk",
+            "title",
+        )
 
     def queryset(self, request, queryset):
         if self.value():
-            return queryset.filter(project_id=self.value())
+            return queryset.filter(
+                project_id=self.value()
+            )
 
         return queryset
 
@@ -748,7 +908,10 @@ class ProjectEnrollmentAdmin(ModelAdmin):
         "created_at",
     )
 
-    list_filter = ("project", "created_at")
+    list_filter = (
+        "project",
+        "created_at",
+    )
 
     search_fields = (
         "student__email",
@@ -759,7 +922,10 @@ class ProjectEnrollmentAdmin(ModelAdmin):
         "project__title",
     )
 
-    list_select_related = ("student", "project")
+    list_select_related = (
+        "student",
+        "project",
+    )
 
     date_hierarchy = "created_at"
     ordering = ("-created_at", "-pk")
@@ -870,3 +1036,357 @@ class ProjectEnrollmentAdmin(ModelAdmin):
     def student_course(self, obj):
         return get_student_course(obj.student)
 
+
+def _dashboard_item(
+    request,
+    model_label,
+    title,
+    description,
+    icon,
+):
+    model = next(
+        (
+            registered_model
+            for registered_model in admin.site._registry
+            if registered_model._meta.label_lower == model_label
+        ),
+        None,
+    )
+
+    if model is None:
+        return None
+
+    model_admin = admin.site._registry[model]
+
+    if not model_admin.has_module_permission(request):
+        return None
+
+    permissions = model_admin.get_model_perms(request)
+
+    if not (
+        permissions.get("view")
+        or permissions.get("change")
+    ):
+        return None
+
+    try:
+        url = reverse(
+            (
+                f"admin:{model._meta.app_label}_"
+                f"{model._meta.model_name}_changelist"
+            )
+        )
+
+    except NoReverseMatch:
+        return None
+
+    return {
+        "url": url,
+        "title": title,
+        "description": description,
+        "icon": icon,
+    }
+
+
+def _dashboard_section(
+    request,
+    title,
+    icon,
+    items,
+):
+    visible_items = [
+        item
+        for item in items
+        if item is not None
+    ]
+
+    if not visible_items:
+        return None
+
+    return {
+        "title": title,
+        "icon": icon,
+        "items": visible_items,
+    }
+
+
+def dashboard_callback(request, context):
+    if is_curator_user(request):
+        sections = [
+            _dashboard_section(
+                request,
+                "Моя работа",
+                "workspaces",
+                [
+                    _dashboard_item(
+                        request,
+                        "showcase.project",
+                        "Мои проекты",
+                        "Проекты, закреплённые за вами",
+                        "folder_open",
+                    ),
+                    _dashboard_item(
+                        request,
+                        "showcase.projectenrollment",
+                        "Мои студенты",
+                        (
+                            "Студенты, записавшиеся "
+                            "на ваши проекты"
+                        ),
+                        "groups",
+                    ),
+                ],
+            )
+        ]
+
+        title = "Моя рабочая панель"
+
+    elif is_admin_user(request):
+        sections = [
+            _dashboard_section(
+                request,
+                "Проектная деятельность",
+                "dashboard",
+                [
+                    _dashboard_item(
+                        request,
+                        "showcase.project",
+                        "Проекты",
+                        (
+                            "Создание, редактирование "
+                            "и сопровождение проектов"
+                        ),
+                        "folder_open",
+                    ),
+                    _dashboard_item(
+                        request,
+                        "showcase.projectenrollment",
+                        "Записи студентов",
+                        "Списки участников проектов",
+                        "groups",
+                    ),
+                ],
+            ),
+            _dashboard_section(
+                request,
+                "Биржа задач",
+                "task_alt",
+                [
+                    _dashboard_item(
+                        request,
+                        "tasks.task",
+                        "Задачи",
+                        "Управление задачами биржи",
+                        "task_alt",
+                    ),
+                    _dashboard_item(
+                        request,
+                        "tasks.taskcategory",
+                        "Категории задач",
+                        "Группировка и классификация задач",
+                        "category",
+                    ),
+                    _dashboard_item(
+                        request,
+                        "tasks.taskskill",
+                        "Навыки",
+                        "Навыки и уровни подготовки",
+                        "psychology",
+                    ),
+                    _dashboard_item(
+                        request,
+                        "tasks.taskassignment",
+                        "Назначения задач",
+                        "Работа с назначениями студентов",
+                        "assignment_ind",
+                    ),
+                ],
+            ),
+            _dashboard_section(
+                request,
+                "Пользователи",
+                "groups",
+                [
+                    _dashboard_item(
+                        request,
+                        "users.user",
+                        "Все пользователи",
+                        "Учётные записи и роли",
+                        "people",
+                    ),
+                    _dashboard_item(
+                        request,
+                        "users.studentproxy",
+                        "Студенты",
+                        "Студенческие учётные записи",
+                        "school",
+                    ),
+                    _dashboard_item(
+                        request,
+                        "users.curatorproxy",
+                        "Кураторы",
+                        "Профили и кураторы проектов",
+                        "person",
+                    ),
+                    _dashboard_item(
+                        request,
+                        "users.adminproxy",
+                        "Начальники ЦПД",
+                        "Администраторы центра",
+                        "admin_panel_settings",
+                    ),
+                    _dashboard_item(
+                        request,
+                        "users.directionheadproxy",
+                        "Руководители направлений",
+                        (
+                            "Ответственные за направления "
+                            "подготовки"
+                        ),
+                        "supervisor_account",
+                    ),
+                    _dashboard_item(
+                        request,
+                        "users.deanproxy",
+                        "Деканы",
+                        "Пользователи с ролью декана",
+                        "account_balance",
+                    ),
+                    _dashboard_item(
+                        request,
+                        "users.partnerproxy",
+                        "Представители партнёров",
+                        (
+                            "Учётные записи представителей "
+                            "организаций"
+                        ),
+                        "business_center",
+                    ),
+                ],
+            ),
+            _dashboard_section(
+                request,
+                "Партнёры",
+                "handshake",
+                [
+                    _dashboard_item(
+                        request,
+                        "users.partner",
+                        "Компании-партнёры",
+                        (
+                            "Организации, участвующие "
+                            "в проектах"
+                        ),
+                        "business",
+                    ),
+                    _dashboard_item(
+                        request,
+                        "users.partnerrepresentative",
+                        "Связи с партнёрами",
+                        (
+                            "Представители и связанные "
+                            "организации"
+                        ),
+                        "handshake",
+                    ),
+                ],
+            ),
+            _dashboard_section(
+                request,
+                "Учебная структура",
+                "school",
+                [
+                    _dashboard_item(
+                        request,
+                        "users.faculty",
+                        "Факультеты",
+                        "Факультеты университета",
+                        "account_balance",
+                    ),
+                    _dashboard_item(
+                        request,
+                        "users.specialty",
+                        "Направления подготовки",
+                        (
+                            "Направления и ответственные"
+                        ),
+                        "school",
+                    ),
+                    _dashboard_item(
+                        request,
+                        "users.department",
+                        "Кафедры",
+                        "Кафедры университета",
+                        "domain",
+                    ),
+                    _dashboard_item(
+                        request,
+                        "users.group",
+                        "Учебные группы",
+                        (
+                            "Группы и направления "
+                            "подготовки"
+                        ),
+                        "groups",
+                    ),
+                ],
+            ),
+            _dashboard_section(
+                request,
+                "Настройки витрины",
+                "tune",
+                [
+                    _dashboard_item(
+                        request,
+                        "showcase.filtercategory",
+                        "Категории фильтров",
+                        (
+                            "Категории параметров "
+                            "поиска проектов"
+                        ),
+                        "filter_alt",
+                    ),
+                    _dashboard_item(
+                        request,
+                        "showcase.filteroption",
+                        "Опции фильтров",
+                        "Значения фильтров витрины",
+                        "tune",
+                    ),
+                ],
+            ),
+            _dashboard_section(
+                request,
+                "История действий",
+                "history",
+                [
+                    _dashboard_item(
+                        request,
+                        "audit.auditentry",
+                        "Журнал действий",
+                        (
+                            "Просмотр и управление "
+                            "историей изменений"
+                        ),
+                        "history",
+                    ),
+                ],
+            ),
+        ]
+
+        title = "Панель управления"
+
+    else:
+        sections = []
+        title = "Панель управления"
+
+    context["dashboard_sections"] = [
+        section
+        for section in sections
+        if section
+    ]
+
+    context["title"] = title
+    context["subtitle"] = None
+
+    return context

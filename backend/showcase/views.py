@@ -4,6 +4,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Q
+
 from rest_framework import status, views, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
@@ -33,6 +34,7 @@ User = get_user_model()
 def get_project_queryset():
     return (
         Project.objects.select_related(
+            "type",
             "theme",
             "campus",
             "difficulty",
@@ -63,10 +65,14 @@ def parse_positive_id_list(request, parameter):
     try:
         parsed_values = [int(value) for value in values]
     except (TypeError, ValueError):
-        raise ValueError(f"Параметр «{parameter}» должен содержать целые ID.")
+        raise ValueError(
+            f"Параметр «{parameter}» должен содержать целые ID."
+        )
 
     if any(value <= 0 for value in parsed_values):
-        raise ValueError(f"Параметр «{parameter}» должен содержать положительные ID.")
+        raise ValueError(
+            f"Параметр «{parameter}» должен содержать положительные ID."
+        )
 
     return list(dict.fromkeys(parsed_values))
 
@@ -89,13 +95,19 @@ class ProjectApplicationViewSet(viewsets.ModelViewSet):
         if not user.is_authenticated:
             return ProjectApplication.objects.none()
 
-        queryset = ProjectApplication.objects.select_related("applicant")
+        queryset = ProjectApplication.objects.select_related(
+            "applicant",
+            "type",
+            "theme",
+        ).prefetch_related("specialties")
 
         if user.is_admin() or user.is_curator():
             return queryset.order_by("-created_at")
 
         if user.is_student():
-            return queryset.filter(applicant=user).order_by("-created_at")
+            return queryset.filter(
+                applicant=user
+            ).order_by("-created_at")
 
         return ProjectApplication.objects.none()
 
@@ -131,25 +143,42 @@ class ProjectApplicationViewSet(viewsets.ModelViewSet):
 
                 if application.status != ProjectApplication.Status.PENDING:
                     return Response(
-                        {"error": "Можно одобрять только заявки на рассмотрении."},
+                        {
+                            "error": (
+                                "Можно одобрять только заявки "
+                                "на рассмотрении."
+                            )
+                        },
                         status=status.HTTP_400_BAD_REQUEST,
                     )
 
                 project = Project.objects.create(
                     title=application.title,
-                    short_description=application.relevance[:150],
+                    short_description=application.short_description,
                     relevance=application.relevance,
                     problem=application.problem,
                     goal=application.goal,
                     tasks=application.tasks,
                     expected_result=application.expected_result,
+                    type=application.type,
+                    theme=application.theme,
+                    duration=application.duration,
+                    first_name=application.first_name,
+                    workplace=application.workplace,
+                    contact_email=application.contact_email,
+                    phone=application.phone,
+                    mag_profile=application.mag_profile,
+                    telegram_profile=application.telegram_profile,
+                    preliminary_budget=application.preliminary_budget,
                     spots_remaining=0,
                     is_active=True,
                 )
 
-                project.specialties.set(application.specialties.all())
+                project.specialties.set(
+                    application.specialties.all()
+                )
 
-                if application.tasks:
+                if application.tasks and application.tasks.strip():
                     ProjectListItem.objects.create(
                         project=project,
                         type="tasks",
@@ -157,7 +186,12 @@ class ProjectApplicationViewSet(viewsets.ModelViewSet):
                     )
 
                 application.status = ProjectApplication.Status.APPROVED
-                application.save(update_fields=["status", "updated_at"])
+                application.save(
+                    update_fields=[
+                        "status",
+                        "updated_at",
+                    ]
+                )
 
             return Response(
                 {
@@ -166,16 +200,19 @@ class ProjectApplicationViewSet(viewsets.ModelViewSet):
                 },
                 status=status.HTTP_200_OK,
             )
+
         except ProjectApplication.DoesNotExist:
             return Response(
                 {"error": "Заявка не найдена."},
                 status=status.HTTP_404_NOT_FOUND,
             )
+
         except Exception:
             logger.exception(
                 "Не удалось одобрить заявку на проект: application_id=%s",
                 application.pk,
             )
+
             return Response(
                 {"error": "Не удалось одобрить заявку."},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -184,6 +221,7 @@ class ProjectApplicationViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"])
     def reject(self, request, pk=None):
         application = self.get_object()
+
         reason_choice = request.data.get("rejection_reason_choice")
         reason_text = request.data.get("rejection_reason_text", "")
 
@@ -207,7 +245,10 @@ class ProjectApplicationViewSet(viewsets.ModelViewSet):
         ):
             return Response(
                 {
-                    "error": "Для причины 'Другая' необходимо добавить комментарий (rejection_reason_text)."
+                    "error": (
+                        "Для причины 'Другая' необходимо добавить "
+                        "комментарий (rejection_reason_text)."
+                    )
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
@@ -222,14 +263,21 @@ class ProjectApplicationViewSet(viewsets.ModelViewSet):
 
                 if application.status != ProjectApplication.Status.PENDING:
                     return Response(
-                        {"error": "Можно отклонять только заявки на рассмотрении."},
+                        {
+                            "error": (
+                                "Можно отклонять только заявки "
+                                "на рассмотрении."
+                            )
+                        },
                         status=status.HTTP_400_BAD_REQUEST,
                     )
 
                 application.status = ProjectApplication.Status.REJECTED
                 application.rejection_reason_choice = reason_choice
                 application.rejection_reason_text = reason_text or None
+
                 application.full_clean()
+
                 application.save(
                     update_fields=[
                         "status",
@@ -243,21 +291,31 @@ class ProjectApplicationViewSet(viewsets.ModelViewSet):
                 {"message": "Заявка отклонена."},
                 status=status.HTTP_200_OK,
             )
+
         except ProjectApplication.DoesNotExist:
             return Response(
                 {"error": "Заявка не найдена."},
                 status=status.HTTP_404_NOT_FOUND,
             )
+
         except DjangoValidationError as exc:
             return Response(
-                {"error": getattr(exc, "message_dict", exc.messages)},
+                {
+                    "error": getattr(
+                        exc,
+                        "message_dict",
+                        exc.messages,
+                    )
+                },
                 status=status.HTTP_400_BAD_REQUEST,
             )
+
         except Exception:
             logger.exception(
                 "Не удалось отклонить заявку на проект: application_id=%s",
                 application.pk,
             )
+
             return Response(
                 {"error": "Не удалось отклонить заявку."},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -277,7 +335,11 @@ class ProjectListAPI(views.APIView):
 
         if len(search) > 200:
             return Response(
-                {"error": "Поисковый запрос не должен превышать 200 символов."},
+                {
+                    "error": (
+                        "Поисковый запрос не должен превышать 200 символов."
+                    )
+                },
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -290,11 +352,13 @@ class ProjectListAPI(views.APIView):
                 | Q(goal__icontains=search)
                 | Q(tasks__icontains=search)
                 | Q(expected_result__icontains=search)
+                | Q(type__name__icontains=search)
                 | Q(theme__name__icontains=search)
                 | Q(partner__name__icontains=search)
             )
 
         filter_fields = {
+            "type": "type_id",
             "theme": "theme_id",
             "specialty": "specialties__id",
             "course": "courses__id",
@@ -308,9 +372,13 @@ class ProjectListAPI(views.APIView):
                 values = parse_positive_id_list(request, parameter)
 
                 if values:
-                    projects = projects.filter(**{f"{field}__in": values})
+                    projects = projects.filter(
+                        **{f"{field}__in": values}
+                    )
+
                     if parameter in {"specialty", "course"}:
                         projects = projects.distinct()
+
         except ValueError as exc:
             return Response(
                 {"error": str(exc)},
@@ -324,11 +392,17 @@ class ProjectListAPI(views.APIView):
 
             if internship_value in {"true", "1"}:
                 projects = projects.filter(internship=True)
+
             elif internship_value in {"false", "0"}:
                 projects = projects.filter(internship=False)
+
             else:
                 return Response(
-                    {"error": "Параметр «internship» должен быть true или false."},
+                    {
+                        "error": (
+                            "Параметр «internship» должен быть true или false."
+                        )
+                    },
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
@@ -338,7 +412,11 @@ class ProjectListAPI(views.APIView):
             "title_asc": ("title", "pk"),
             "title_desc": ("-title", "-pk"),
         }
-        sort = request.query_params.get("sort", "created_at_desc")
+
+        sort = request.query_params.get(
+            "sort",
+            "created_at_desc",
+        )
 
         if sort not in sort_options:
             return Response(
@@ -351,9 +429,14 @@ class ProjectListAPI(views.APIView):
         try:
             page = int(request.query_params.get("page", 1))
             limit = int(request.query_params.get("limit", 6))
+
         except (TypeError, ValueError):
             return Response(
-                {"error": "Параметры page и limit должны быть целыми числами."},
+                {
+                    "error": (
+                        "Параметры page и limit должны быть целыми числами."
+                    )
+                },
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -370,21 +453,29 @@ class ProjectListAPI(views.APIView):
             )
 
         total_projects = projects.count()
+
         available_projects = projects.filter(
             is_active=True,
             spots_remaining__gt=0,
         ).count()
-        start = (page - 1) * limit
-        projects_page = projects[start : start + limit]
 
-        serializer = ProjectSerializer(projects_page, many=True)
+        start = (page - 1) * limit
+        projects_page = projects[start:start + limit]
+
+        serializer = ProjectSerializer(
+            projects_page,
+            many=True,
+        )
 
         return Response(
             {
                 "data": serializer.data,
                 "totalProjects": total_projects,
                 "availableProjects": available_projects,
-                "totalPages": max((total_projects + limit - 1) // limit, 1),
+                "totalPages": max(
+                    (total_projects + limit - 1) // limit,
+                    1,
+                ),
                 "page": page,
             },
             status=status.HTTP_200_OK,
@@ -404,7 +495,12 @@ class ProjectViewSet(viewsets.ModelViewSet):
         return queryset.filter(is_active=True)
 
     def get_permissions(self):
-        if self.action in {"create", "update", "partial_update", "destroy"}:
+        if self.action in {
+            "create",
+            "update",
+            "partial_update",
+            "destroy",
+        }:
             return [IsAdminOrCurator()]
 
         return [AllowAny()]
@@ -412,32 +508,50 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
 class FiltersViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [AllowAny]
-    queryset = FilterCategory.objects.prefetch_related("options").order_by("name")
+
+    queryset = FilterCategory.objects.prefetch_related(
+        "options"
+    ).order_by("name")
+
     serializer_class = FilterCategorySerializer
 
     def list(self, request, *args, **kwargs):
         queryset = self.get_queryset()
-        serializer = self.get_serializer(queryset, many=True)
-        data = {category["name"]: category for category in serializer.data}
+
+        serializer = self.get_serializer(
+            queryset,
+            many=True,
+        )
+
+        data = {
+            category["name"]: category
+            for category in serializer.data
+        }
 
         specialties = Specialty.objects.order_by("code").values(
             "id",
             "code",
             "name",
         )
+
         data["Специальность"] = {
             "id": 999,
             "name": "Специальность",
             "options": [
                 {
                     "id": specialty["id"],
-                    "name": f"{specialty['code']} - {specialty['name']}",
+                    "name": (
+                        f"{specialty['code']} - {specialty['name']}"
+                    ),
                 }
                 for specialty in specialties
             ],
         }
 
-        return Response(data, status=status.HTTP_200_OK)
+        return Response(
+            data,
+            status=status.HTTP_200_OK,
+        )
 
 
 class ProjectEnrollmentAPI(views.APIView):
@@ -446,14 +560,21 @@ class ProjectEnrollmentAPI(views.APIView):
     def get(self, request):
         if not request.user.is_student():
             return Response(
-                {"error": "Только студенты могут просматривать свою запись"},
+                {
+                    "error": (
+                        "Только студенты могут просматривать свою запись"
+                    )
+                },
                 status=status.HTTP_403_FORBIDDEN,
             )
 
         enrollment = (
-            ProjectEnrollment.objects.filter(student=request.user)
+            ProjectEnrollment.objects.filter(
+                student=request.user
+            )
             .select_related(
                 "project",
+                "project__type",
                 "project__theme",
                 "project__campus",
                 "project__difficulty",
@@ -476,12 +597,20 @@ class ProjectEnrollmentAPI(views.APIView):
             )
 
         serializer = ProjectSerializer(enrollment.project)
-        return Response(serializer.data, status=status.HTTP_200_OK)
+
+        return Response(
+            serializer.data,
+            status=status.HTTP_200_OK,
+        )
 
     def post(self, request):
         if not request.user.is_student():
             return Response(
-                {"error": "Только студенты могут записываться на проекты"},
+                {
+                    "error": (
+                        "Только студенты могут записываться на проекты"
+                    )
+                },
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -495,6 +624,7 @@ class ProjectEnrollmentAPI(views.APIView):
 
         try:
             project_id = int(project_id)
+
         except (TypeError, ValueError):
             return Response(
                 {"error": "Некорректный ID проекта"},
@@ -515,17 +645,25 @@ class ProjectEnrollmentAPI(views.APIView):
 
                 if not student.is_student():
                     return Response(
-                        {"error": "Только студенты могут записываться на проекты"},
+                        {
+                            "error": (
+                                "Только студенты могут записываться на проекты"
+                            )
+                        },
                         status=status.HTTP_403_FORBIDDEN,
                     )
 
-                if ProjectEnrollment.objects.filter(student=student).exists():
+                if ProjectEnrollment.objects.filter(
+                    student=student
+                ).exists():
                     return Response(
                         {"error": "Вы уже записаны на проект"},
                         status=status.HTTP_409_CONFLICT,
                     )
 
-                project = Project.objects.select_for_update().get(pk=project_id)
+                project = Project.objects.select_for_update().get(
+                    pk=project_id
+                )
 
                 if not project.is_active:
                     return Response(
@@ -545,18 +683,26 @@ class ProjectEnrollmentAPI(views.APIView):
                 )
 
                 project.spots_remaining -= 1
-                project.save(update_fields=["spots_remaining", "updated_at"])
+
+                project.save(
+                    update_fields=[
+                        "spots_remaining",
+                        "updated_at",
+                    ]
+                )
 
         except Project.DoesNotExist:
             return Response(
                 {"error": "Проект не найден"},
                 status=status.HTTP_404_NOT_FOUND,
             )
+
         except User.DoesNotExist:
             return Response(
                 {"error": "Пользователь не найден"},
                 status=status.HTTP_404_NOT_FOUND,
             )
+
         except IntegrityError:
             return Response(
                 {"error": "Вы уже записаны на проект"},

@@ -1,4 +1,3 @@
-
 import json
 import os
 import random
@@ -282,11 +281,20 @@ def run():
 
     print("=== СОЗДАНИЕ ФИЛЬТРОВ ===")
 
+    # ИСПРАВЛЕНИЕ: Названия категорий должны строго совпадать с моделями!
+    cat_type = FilterCategory.objects.create(name="Тип")
     cat_theme = FilterCategory.objects.create(name="Тематика")
-    cat_campus = FilterCategory.objects.create(name="Корпус")
+    cat_campus = FilterCategory.objects.create(name="Локация") # Было "Корпус"
     cat_course = FilterCategory.objects.create(name="Курс")
     cat_diff = FilterCategory.objects.create(name="Сложность")
 
+    # Типы проектов
+    types = [
+        FilterOption.objects.create(category=cat_type, name=name)
+        for name in ["Исследовательский", "Прикладной", "Стартап"]
+    ]
+
+    # Локации (Корпуса)
     campuses = [
         FilterOption.objects.create(category=cat_campus, name=name)
         for name in [
@@ -348,6 +356,7 @@ def run():
             goal="Разработка и реализация проектного решения.",
             tasks="1. Анализ требований\n2. Разработка решения\n3. Тестирование",
             expected_result="Работающий прототип или готовый продукт.",
+            type=random.choice(types), # Добавили тип
             theme=random.choice(theme_options),
             campus=random.choice(campuses),
             difficulty=random.choice(difficulties),
@@ -355,6 +364,17 @@ def run():
             curator=random.choice(curators),
             internship=random.choice([True, False]),
             spots_remaining=random.randint(1, 10),
+            duration=random.choice([
+                Project.Duration.ONE_SEMESTER,
+                Project.Duration.ACADEMIC_YEAR
+            ]),
+            # Заполняем новые поля заявителя
+            first_name=random.choice(MALE_NAMES + FEMALE_NAMES),
+            contact_email="contact@example.com",
+            phone="+7 (999) 123-45-67",
+            workplace="Московский Политех",
+            mag_profile="https://mag.mospolytech.ru",
+            telegram_profile="https://t.me/example",
             is_active=True,
         )
 

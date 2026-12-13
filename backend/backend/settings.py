@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
+import base64
 import os
 from pathlib import Path
 
@@ -37,7 +38,7 @@ SECRET_KEY = os.getenv("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
 
-DEBUG = os.getenv("DEBUG", "False").lower() in ("true", "1", "yes")
+DEBUG = os.getenv("DEBUG")
 
 ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
 
@@ -96,16 +97,172 @@ MIDDLEWARE = [
 
 ROOT_URLCONF = "backend.urls"
 
+ADMIN_INDEX_TEMPLATE = r"""
+{% extends "admin/base.html" %}
+{% load i18n %}
+
+{% block title %}{{ title }} | {{ site_title }}{% endblock %}
+
+{% block branding %}
+    {% include "unfold/helpers/site_branding.html" %}
+{% endblock %}
+
+{% block content %}
+<style>
+    .admin-workbench { max-width: 1560px; margin: 0 auto; padding: 18px 8px 36px; }
+    .admin-workbench__title { margin: 0 0 24px; color: #182845; font-size: 30px; line-height: 1.2; font-weight: 750; letter-spacing: -0.035em; }
+    
+    /* ИСПРАВЛЕНИЕ ПУСТОТ: Используем column-count вместо grid */
+    .admin-workbench__grid { column-count: 2; column-gap: 20px; }
+    .admin-workbench__section { display: inline-block; width: 100%; margin-bottom: 20px; break-inside: avoid; overflow: hidden; background: #fff; border: 1px solid #e1e8f7; border-radius: 18px; box-shadow: 0 8px 24px rgba(16, 51, 112, .07); }
+    
+    .admin-workbench__section-header { display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-bottom: 1px solid #e8edf8; }
+    .admin-workbench__section-icon { display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; flex: 0 0 38px; border-radius: 12px; background: #edf0ff; color: #677bfd; }
+    .admin-workbench__section-icon .material-symbols-outlined { font-size: 23px; }
+    .admin-workbench__section-title { margin: 0; color: #182845; font-size: 17px; line-height: 1.3; font-weight: 700; }
+    .admin-workbench__links { display: flex; flex-direction: column; }
+    .admin-workbench__link { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 13px 17px; color: #182845; text-decoration: none; border-bottom: 1px solid #edf1f8; transition: background-color .16s ease, color .16s ease; }
+    .admin-workbench__link:last-child { border-bottom: 0; }
+    .admin-workbench__link:hover, .admin-workbench__link:focus-visible { background: #f4f6ff; color: #405de0; }
+    .admin-workbench__link-icon { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 10px; background: #f0f2ff; color: #677bfd; }
+    .admin-workbench__link-icon .material-symbols-outlined { font-size: 20px; }
+    .admin-workbench__link-copy { display: flex; flex: 1 1 auto; flex-direction: column; gap: 3px; min-width: 0; }
+    .admin-workbench__link-title { font-size: 14px; line-height: 1.25; font-weight: 650; }
+    .admin-workbench__link-description { color: #687895; font-size: 12px; line-height: 1.35; }
+    .admin-workbench__arrow { flex: 0 0 auto; color: #8998b5; font-size: 21px; }
+    .admin-workbench__empty { padding: 20px; color: #687895; }
+
+    .dark .admin-workbench__title { color: #f8fbff; }
+    .dark .admin-workbench__section { background: #203451; border-color: #354a69; box-shadow: 0 10px 28px rgba(0, 0, 0, .18); }
+    .dark .admin-workbench__section-header { border-color: #354a69; }
+    .dark .admin-workbench__section-icon { background: #30476b; color: #abb9fd; }
+    .dark .admin-workbench__section-title, .dark .admin-workbench__link { color: #f8fbff; }
+    .dark .admin-workbench__link { border-color: #354a69; }
+    .dark .admin-workbench__link:hover, .dark .admin-workbench__link:focus-visible { background: #2a4263; color: #c7d2fe; }
+    .dark .admin-workbench__link-icon { background: #30476b; color: #abb9fd; }
+    .dark .admin-workbench__link-description, .dark .admin-workbench__empty { color: #b4c1d9; }
+    .dark .admin-workbench__arrow { color: #abb9fd; }
+
+    @media (max-width: 900px) {
+        /* На мобилках делаем одну колонку */
+        .admin-workbench__grid { column-count: 1; }
+        .admin-workbench__section { margin-bottom: 14px; }
+        .admin-workbench { padding: 10px 0 24px; }
+        .admin-workbench__title { font-size: 25px; margin-bottom: 18px; }
+    }
+</style>
+
+<main class="admin-workbench">
+    <h1 class="admin-workbench__title">{{ title }}</h1>
+    {% if dashboard_sections %}
+        <div class="admin-workbench__grid">
+            {% for section in dashboard_sections %}
+                <section class="admin-workbench__section">
+                    <header class="admin-workbench__section-header">
+                        <span class="admin-workbench__section-icon">
+                            <span class="material-symbols-outlined">{{ section.icon }}</span>
+                        </span>
+                        <h2 class="admin-workbench__section-title">{{ section.title }}</h2>
+                    </header>
+                    <div class="admin-workbench__links">
+                        {% for item in section.items %}
+                            <a class="admin-workbench__link" href="{{ item.url }}">
+                                <span class="admin-workbench__link-icon">
+                                    <span class="material-symbols-outlined">{{ item.icon }}</span>
+                                </span>
+                                <span class="admin-workbench__link-copy">
+                                    <span class="admin-workbench__link-title">{{ item.title }}</span>
+                                    <span class="admin-workbench__link-description">{{ item.description }}</span>
+                                </span>
+                                <span class="material-symbols-outlined admin-workbench__arrow">chevron_right</span>
+                            </a>
+                        {% endfor %}
+                    </div>
+                </section>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="admin-workbench__empty">Для вашей роли пока не настроены разделы панели управления.</p>
+    {% endif %}
+</main>
+{% endblock %}
+"""
+
+SIDEBAR_CUSTOM_CSS = """
+#nav-sidebar {
+    background: #F8FBFF !important;
+    border: 1px solid #E1E8F7 !important;
+    border-radius: 20px !important;
+    box-shadow: 0 12px 32px rgba(16, 51, 112, .12) !important;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: none; /* Скрываем скролл в Firefox */
+}
+
+/* Скрываем скролл в Chrome, Safari, Edge */
+#nav-sidebar::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+}
+
+@media (min-width: 1280px) {
+    #nav-sidebar {
+        top: 16px !important;
+        bottom: 16px !important;
+        left: 16px !important;
+        height: calc(100vh - 32px) !important;
+        max-height: none !important;
+    }
+
+    #main {
+        margin-inline-start: 16px;
+    }
+}
+
+@media (max-width: 1279px) {
+    #nav-sidebar {
+        top: 8px !important;
+        bottom: 8px !important;
+        left: 8px !important;
+        height: calc(100dvh - 16px) !important;
+        max-height: none !important;
+        border-radius: 18px !important;
+    }
+}
+
+.dark #nav-sidebar {
+    background: #203451 !important;
+    border-color: #354A69 !important;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .34) !important;
+}
+"""
+
+
+def unfold_custom_styles(request):
+    return "data:text/css;base64," + base64.b64encode(
+        SIDEBAR_CUSTOM_CSS.encode("utf-8")
+    ).decode("ascii")
+
+
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
         "DIRS": [],
-        "APP_DIRS": True,
+        "APP_DIRS": False,
         "OPTIONS": {
             "context_processors": [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+            ],
+            "loaders": [
+                (
+                    "django.template.loaders.locmem.Loader",
+                    {"admin/index.html": ADMIN_INDEX_TEMPLATE},
+                ),
+                "django.template.loaders.filesystem.Loader",
+                "django.template.loaders.app_directories.Loader",
             ],
         },
     },
@@ -161,6 +318,9 @@ UNFOLD = {
     "SITE_SYMBOL": "account_tree",
     "SHOW_HISTORY": True,
     "SHOW_VIEW_ON_SITE": False,
+    "BORDER_RADIUS": "14px",
+    "DASHBOARD_CALLBACK": "showcase.admin.dashboard_callback",
+    "STYLES": [unfold_custom_styles],
 
     "SIDEBAR": {
         "show_search": True,
@@ -180,16 +340,10 @@ UNFOLD = {
                 ],
             },
             {
-                "title": _("Управление проектами"),
+                "title": _("Проектная деятельность"),
                 "separator": True,
                 "collapsible": True,
                 "items": [
-                    {
-                        "title": _("Заявки на проекты"),
-                        "icon": "assignment",
-                        "link": reverse_lazy("admin:showcase_projectapplication_changelist"),
-                        "permission": is_admin_user,
-                    },
                     {
                         "title": _("Все проекты"),
                         "icon": "folder_open",
@@ -217,25 +371,6 @@ UNFOLD = {
                 ],
             },
             {
-                "title": _("Настройки витрины"),
-                "separator": True,
-                "collapsible": True,
-                "items": [
-                    {
-                        "title": _("Категории фильтров"),
-                        "icon": "filter_alt",
-                        "link": reverse_lazy("admin:showcase_filtercategory_changelist"),
-                        "permission": is_admin_user,
-                    },
-                    {
-                        "title": _("Опции фильтров"),
-                        "icon": "tune",
-                        "link": reverse_lazy("admin:showcase_filteroption_changelist"),
-                        "permission": is_admin_user,
-                    },
-                ],
-            },
-            {
                 "title": _("Биржа задач"),
                 "separator": True,
                 "collapsible": True,
@@ -252,47 +387,16 @@ UNFOLD = {
                         "link": reverse_lazy("admin:tasks_taskcategory_changelist"),
                         "permission": is_admin_user,
                     },
-                ],
-            },
-            {
-                "title": _("Партнёры и организации"),
-                "separator": True,
-                "collapsible": True,
-                "items": [
                     {
-                        "title": _("Компании-партнёры"),
-                        "icon": "business",
-                        "link": reverse_lazy("admin:users_partner_changelist"),
+                        "title": _("Навыки"),
+                        "icon": "psychology",
+                        "link": reverse_lazy("admin:tasks_taskskill_changelist"),
                         "permission": is_admin_user,
                     },
                     {
-                        "title": _("Связи с партнёрами"),
-                        "icon": "handshake",
-                        "link": reverse_lazy("admin:users_partnerrepresentative_changelist"),
-                        "permission": is_admin_user,
-                    },
-                    {
-                        "title": _("Факультеты"),
-                        "icon": "account_balance",
-                        "link": reverse_lazy("admin:users_faculty_changelist"),
-                        "permission": is_admin_user,
-                    },
-                    {
-                        "title": _("Направления подготовки"),
-                        "icon": "school",
-                        "link": reverse_lazy("admin:users_specialty_changelist"),
-                        "permission": is_admin_user,
-                    },
-                    {
-                        "title": _("Кафедры"),
-                        "icon": "domain",
-                        "link": reverse_lazy("admin:users_department_changelist"),
-                        "permission": is_admin_user,
-                    },
-                    {
-                        "title": _("Учебные группы"),
-                        "icon": "groups",
-                        "link": reverse_lazy("admin:users_group_changelist"),
+                        "title": _("Назначения задач"),
+                        "icon": "assignment_ind",
+                        "link": reverse_lazy("admin:tasks_taskassignment_changelist"),
                         "permission": is_admin_user,
                     },
                 ],
@@ -321,6 +425,12 @@ UNFOLD = {
                         "permission": is_admin_user,
                     },
                     {
+                        "title": _("Начальники ЦПД"),
+                        "icon": "admin_panel_settings",
+                        "link": reverse_lazy("admin:users_adminproxy_changelist"),
+                        "permission": is_admin_user,
+                    },
+                    {
                         "title": _("Руководители направлений"),
                         "icon": "supervisor_account",
                         "link": reverse_lazy("admin:users_directionheadproxy_changelist"),
@@ -338,10 +448,73 @@ UNFOLD = {
                         "link": reverse_lazy("admin:users_partnerproxy_changelist"),
                         "permission": is_admin_user,
                     },
+                ],
+            },
+            {
+                "title": _("Партнёры"),
+                "separator": True,
+                "collapsible": True,
+                "items": [
                     {
-                        "title": _("Начальники ЦПД"),
-                        "icon": "admin_panel_settings",
-                        "link": reverse_lazy("admin:users_adminproxy_changelist"),
+                        "title": _("Компании-партнёры"),
+                        "icon": "business",
+                        "link": reverse_lazy("admin:users_partner_changelist"),
+                        "permission": is_admin_user,
+                    },
+                    {
+                        "title": _("Связи с партнёрами"),
+                        "icon": "handshake",
+                        "link": reverse_lazy("admin:users_partnerrepresentative_changelist"),
+                        "permission": is_admin_user,
+                    },
+                ],
+            },
+            {
+                "title": _("Учебная структура"),
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {
+                        "title": _("Факультеты"),
+                        "icon": "account_balance",
+                        "link": reverse_lazy("admin:users_faculty_changelist"),
+                        "permission": is_admin_user,
+                    },
+                    {
+                        "title": _("Направления подготовки"),
+                        "icon": "school",
+                        "link": reverse_lazy("admin:users_specialty_changelist"),
+                        "permission": is_admin_user,
+                    },
+                    {
+                        "title": _("Кафедры"),
+                        "icon": "domain",
+                        "link": reverse_lazy("admin:users_department_changelist"),
+                        "permission": is_admin_user,
+                    },
+                    {
+                        "title": _("Учебные группы"),
+                        "icon": "groups",
+                        "link": reverse_lazy("admin:users_group_changelist"),
+                        "permission": is_admin_user,
+                    },
+                ],
+            },
+            {
+                "title": _("Настройки витрины"),
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {
+                        "title": _("Категории фильтров"),
+                        "icon": "filter_alt",
+                        "link": reverse_lazy("admin:showcase_filtercategory_changelist"),
+                        "permission": is_admin_user,
+                    },
+                    {
+                        "title": _("Опции фильтров"),
+                        "icon": "tune",
+                        "link": reverse_lazy("admin:showcase_filteroption_changelist"),
                         "permission": is_admin_user,
                     },
                 ],
@@ -364,40 +537,45 @@ UNFOLD = {
 
     "COLORS": {
         "primary": {
-            "50": "240 245 255",
-            "100": "225 233 255",
-            "200": "197 211 254",
-            "300": "160 180 253",
-            "400": "120 145 252",
-            "500": "103 123 253",
-            "600": "80 95 230",
-            "700": "60 70 200",
-            "800": "40 50 160",
-            "900": "20 30 120",
+            "50": "248 251 255",
+            "100": "238 242 255",
+            "200": "220 227 254",
+            "300": "199 210 254",
+            "400": "171 185 253",
+            "500": "127 142 248",
+            "600": "103 123 253",
+            "700": "77 98 217",
+            "800": "50 74 156",
+            "900": "31 60 126",
             "950": "16 51 112",
         },
         "base": {
             "50": "248 251 255",
-            "100": "241 245 249",
-            "200": "226 232 240",
-            "300": "203 213 225",
-            "400": "148 163 184",
-            "500": "100 116 139",
-            "600": "71 85 105",
-            "700": "51 65 85",
-            "800": "30 41 59",
-            "900": "15 23 42",
-            "950": "2 6 23",
+            "100": "240 244 251",
+            "200": "222 230 245",
+            "300": "199 210 228",
+            "400": "143 158 184",
+            "500": "98 115 142",
+            "600": "69 89 119",
+            "700": "48 68 96",
+            "800": "32 51 79",
+            "900": "24 40 69",
+            "950": "12 27 49",
         },
-        "success": {
-            "500": "0 214 129",
+        "font": {
+            "subtle-light": "#62718C",
+            "subtle-dark": "#ABB9FD",
+            "default-light": "#34445E",
+            "default-dark": "#DCE4F5",
+            "important-light": "#182845",
+            "important-dark": "#F8FBFF",
         },
-        "danger": {
-            "500": "255 82 103",
-        },
-        "warning": {
-            "500": "253 153 40",
-        },
+        "success": {"500": "0 214 129"},
+        "danger": {"500": "255 82 103"},
+        "warning": {"500": "253 153 40"},
+        "info": {"500": "0 201 198"},
+        "purple": {"500": "137 77 242"},
+        "pink": {"500": "255 82 186"},
     },
 }
 
