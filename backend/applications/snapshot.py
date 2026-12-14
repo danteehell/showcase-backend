@@ -24,9 +24,10 @@ def rows(form, values, keys=None):
         yield field.label, value
 
 
-def snapshot_sections(version, plan=None):
+def snapshot_sections(version, plan=None, matches=None):
+    matches = matches or {}
     details = version.details
-    yield "Информация о заявителе", rows(ApplicantForm, details.get("applicant", {})), None
+    yield "Информация о заявителе", rows(ApplicantForm, details.get("applicant", {})), None, matches.get("applicant")
     project = details.get("project", {})
     fields = ApplicationFieldsForm.base_fields
     description = []
@@ -41,11 +42,11 @@ def snapshot_sections(version, plan=None):
         description.extend(rows(ProjectForm, project, ("duration",)))
     description.extend(rows(ApplicationFieldsForm, version.fields, ("relevance", "problem", "goal", "tasks", "result")))
     description.extend(rows(ProjectForm, project, ("budget",)))
-    yield "Информация о проекте", description, None
+    yield "Информация о проекте", description, None, None
     for index, partner in enumerate(details.get("partners", []), 1):
-        yield f"Партнёры и заказчики проекта · {index}", rows(PartnerForm, partner), None
+        yield f"Партнёры и заказчики проекта · {index}", rows(PartnerForm, partner), None, matches.get(f"org_{index - 1}")
     leader = details.get("leader", {})
-    yield "Руководитель проекта", rows(LeaderForm, leader, ("mode",) if leader.get("mode") == "self" else None), None
+    yield "Руководитель проекта", rows(LeaderForm, leader, ("mode",) if leader.get("mode") == "self" else None), None, matches.get("leader")
 
     support = details.get("support", {})
     widget = support_field().widget
@@ -54,7 +55,7 @@ def snapshot_sections(version, plan=None):
     })
     yield "Нефинансовая поддержка проекта", [
         ("Варианты поддержки", choices), ("Уточнения", support.get("details")),
-    ], None
+    ], None, None
 
     labels = {row["id"]: row["label"] for row in quota_catalog()}
     labels.update(quota_labels())
@@ -65,5 +66,5 @@ def snapshot_sections(version, plan=None):
         team = [(field.label, field) for field in (plan["specialties"], plan["seats"], plan["any"])]
     else:
         team.extend((labels.get(key, key), count) for key, count in details.get("quotas", {}).items())
-    yield "Проектная команда", team, plan
-    yield "Дополнительные комментарии", [("Комментарий автора", details.get("comments", {}).get("text"))], None
+    yield "Проектная команда", team, plan, None
+    yield "Дополнительные комментарии", [("Комментарий автора", details.get("comments", {}).get("text"))], None, None

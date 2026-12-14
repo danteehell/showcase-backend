@@ -35,6 +35,7 @@ class User(AbstractUser):
     )
 
     class Roles(models.TextChoices):
+        CONTACT = "contact", "Контакт"
         ADMIN = "admin", "Начальник ЦПД"
         DIRECTION_HEAD = "direction_head", "Руководитель направления"
         RECTOR = "rector", "Ректор"

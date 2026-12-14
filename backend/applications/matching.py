@@ -2,9 +2,9 @@ from functools import partial
 from urllib.parse import urlsplit
 
 from django import forms
+from django.db import IntegrityError, transaction
 from unfold.widgets import UnfoldAdminSelect2Widget
 
-from showcase.models import ProjectPartner
 from users.models import Partner, User
 from .models import ContactMatch, OrganizationMatch
 
@@ -15,9 +15,14 @@ def contact_targets(version):
         yield ContactMatch.Target.LEADER
 
 
+def current_contact(contacts, target):
+    return next((getattr(item, target + "_id") for item in contacts
+                 if item.target in (target, ContactMatch.Target.BOTH)), None)
+
+
 def matching_complete(version):
-    targets = set(version.contacts.values_list("target", flat=True))
-    if ContactMatch.Target.BOTH not in targets and not targets.issuperset(contact_targets(version)):
+    contacts = list(version.contacts.order_by("-pk"))
+    if not all(current_contact(contacts, target) for target in contact_targets(version)):
         return False
     positions = set(version.organizations.values_list("position", flat=True))
     partners = version.details.get("partners", [])
@@ -31,13 +36,11 @@ def person_label(user):
 
 def matching_panels(version):
     users = User.objects.order_by("last_name", "first_name", "middle_name", "email")
-    choices = [("", "Выберите учётную запись"), ("none", "Без учётной записи")]
+    choices = [("", "Выберите учётную запись"), ("new", "Создать и привязать контакт без доступа к системе")]
     choices.extend((str(user.pk), person_label(user)) for user in users)
-    contacts = sorted(version.contacts.all(), key=lambda item: item.pk)
+    contacts = sorted(version.contacts.all(), key=lambda item: -item.pk)
     for target in contact_targets(version):
-        latest = next((item for item in reversed(contacts)
-                       if item.target in (target, ContactMatch.Target.BOTH)), None)
-        initial = (getattr(latest, target + "_id") or "none") if latest else ""
+        initial = current_contact(contacts, target)
         yield target.value, partial(ContactForm, target=target, choices=choices, initial=initial)
 
     rows = version.details.get("partners", [])
@@ -57,20 +60,42 @@ class ContactForm(forms.Form):
         self.version = version
         self.target = target
         self.confirmed = bool(initial)
-        contact = version.details.get(target, {})
         self.fields[target] = forms.ChoiceField(
-            label=target.label, help_text=" · ".join(filter(None, (
-                contact.get("name"), contact.get("email"), contact.get("phone"),
-            ))),
+            label="Учётная запись",
             choices=choices, widget=UnfoldAdminSelect2Widget, initial=initial,
         )
 
     def save(self, actor):
         selected = self.cleaned_data[self.target]
+        created = None
+        if selected == "new":
+            contact = self.version.details.get(self.target, {})
+            email = contact.get("email", "").strip().lower()
+            name = contact.get("name", "").split(maxsplit=2)
+            if not email or not name:
+                raise forms.ValidationError("Для создания контакта нужны ФИО и почта.")
+            if User.objects.filter(email__iexact=email).exists():
+                raise forms.ValidationError("Такая почта уже есть. Выберите запись из списка.")
+            last, first, middle = (name + ["", ""])[:3]
+            user = User(email=email, last_name=last, first_name=first, middle_name=middle,
+                        role=User.Roles.CONTACT, is_active=False)
+            user.set_unusable_password()
+            try:
+                user.full_clean(validate_unique=False)
+            except forms.ValidationError as error:
+                raise forms.ValidationError(error.messages) from error
+            try:
+                with transaction.atomic():
+                    user.save()
+            except IntegrityError as error:
+                raise forms.ValidationError("Обновите карточку и выберите существующую запись.") from error
+            selected = user.pk
+            created = {"id": selected, "name": person_label(user)}
         ContactMatch.objects.create(
             version=self.version, actor=actor, target=self.target,
-            **{self.target + "_id": None if selected == "none" else int(selected)},
+            **{self.target + "_id": int(selected)},
         )
+        return created
 
 
 class OrganizationForm(forms.Form):
@@ -82,7 +107,7 @@ class OrganizationForm(forms.Form):
         self.row = row = version.details["partners"][index]
         name = row["company"]
         domain = urlsplit(row["website"]).hostname
-        choices = [("", "Выберите организацию"), ("new", "Создать новую организацию")]
+        choices = [("", "Выберите организацию"), ("new", "Создать и привязать организацию")]
         for partner in partners:
             match = (
                 name.casefold() == partner.name.casefold() or (name, partner.pk) in aliases
@@ -91,8 +116,7 @@ class OrganizationForm(forms.Form):
             title = f"{partner.name} · №{partner.pk}"
             choices.append((str(partner.pk), f"Возможное совпадение · {title}" if match else title))
         self.fields[f"org_{index}"] = forms.ChoiceField(
-            label=f"{ProjectPartner.Role(row['kind']).label} · {name}",
-            help_text=" · ".join(row[key] for key in ("website", "contact", "phone")),
+            label="Организация",
             choices=choices, widget=UnfoldAdminSelect2Widget, initial=initial,
         )
 
@@ -100,7 +124,10 @@ class OrganizationForm(forms.Form):
         selected = self.cleaned_data[f"org_{self.index}"]
         created = None
         if selected == "new":
+            if Partner.objects.filter(name__iexact=self.row["company"]).exists():
+                raise forms.ValidationError("Организация с таким названием уже есть. Выберите её из списка.")
             partner = Partner.objects.create(
+                contact_person=self.row.get("contact"), phone=self.row.get("phone"),
                 name=self.row["company"], website=self.row["website"] if len(self.row["website"]) <= 200 else None,
             )
             selected = partner.pk

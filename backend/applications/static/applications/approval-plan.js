@@ -53,9 +53,12 @@
         event.target.closest("details").open = true;
     }, true);
 
+})();
+
+(() => {
     // Save one match without reloading or replacing unsaved plan fields.
     const forms = [...document.querySelectorAll("form[data-match]")];
-    const buttons = document.querySelectorAll("#decision form button");
+    const buttons = document.querySelectorAll("form[data-match] button, #decision form button");
     for (const form of forms) {
         const status = form.querySelector("[role=status]");
         const select = form.querySelector("select");
@@ -70,16 +73,24 @@
                 const response = await fetch(form.action, {
                     method: "POST", body: data, headers: {"X-Requested-With": "XMLHttpRequest"},
                 });
-                if (!response.ok) throw new Error();
-                const {marker, partner} = await response.json();
-                if (partner) {
-                    for (const field of document.querySelectorAll("select[name^=org_]")) {
-                        field.add(new Option(partner.name + " · №" + partner.id, partner.id, false, field === select));
+                const {marker, created, error} = await response.json();
+                if (error) {
+                    status.textContent = error;
+                    return;
+                }
+                if (!response.ok || !marker) throw new Error();
+                if (created) {
+                    const org = select.name.startsWith("org_");
+                    const title = org ? created.name + " · №" + created.id : created.name;
+                    for (const field of document.querySelectorAll("form[data-match] select")) {
+                        if (field.name.startsWith("org_") === org) {
+                            field.add(new Option(title, created.id, false, field === select));
+                        }
                     }
                     django.jQuery(select).trigger("change.select2");
                 }
-                document.querySelectorAll("#decision input[name=marker]").forEach(input => input.value = marker);
-                status.textContent = "Сопоставление сохранено";
+                document.querySelectorAll("input[name=marker]").forEach(input => input.value = marker);
+                status.textContent = "Привязано";
             } catch {
                 status.textContent = "Не удалось подтвердить сохранение. Обновите карточку.";
             } finally {

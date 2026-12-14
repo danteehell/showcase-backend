@@ -70,11 +70,12 @@ class QueueTests(TestCase):
     def test_decision_fields_follow_choice(self):
         self.open_cpd()
         for choice, expected in [
-            ("", set()), ("approve", {"direction", "applicant"}),
+            ("", set()), ("approve", {"direction"}),
             ("return", {"reason"}), ("reject", {"reason", "confirm"}),
         ]:
             response = self.client.get(self.url, {"decision": choice})
-            for name in ("direction", "applicant", "reason", "confirm"):
+            self.assertContains(response, 'name="applicant"')
+            for name in ("direction", "reason", "confirm"):
                 check = self.assertContains if name in expected else self.assertNotContains
                 check(response, f'name="{name}"')
         self.assertFalse(self.version.decisions.exists())
@@ -98,18 +99,35 @@ class QueueTests(TestCase):
         self.assertContains(page, 'name="profile:1"', count=1)
         self.assertNotContains(page, "Параметры проекта и квоты")
         response = self.client.post(self.url, {
-            "operation": "applicant", "applicant": "none", "marker": marker,
+            "operation": "applicant", "applicant": self.cpd.pk, "marker": marker,
         }, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
         self.assertNotEqual(response.json()["marker"], marker)
         self.assertEqual(response.json()["marker"], self.client.get(self.url).context["marker"])
 
+    def test_create_contact_before_decision(self):
+        self.version.details = {"applicant": {"name": "Иванов Иван Иванович", "email": "ivan@example.test"}}
+        self.version.save()
+        data = {"operation": "applicant", "applicant": "new", "marker": self.open_cpd()}
+        html = self.client.get(self.url).content.decode()
+        self.assertLess(html.index('id="match-applicant"'), html.index("Информация о проекте"))
+        response = self.client.post(self.url, data, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        user = self.version.contacts.get().applicant
+        self.assertEqual(response.json()["created"]["id"], user.pk)
+        self.assertEqual(user.get_full_name(), "Иванов Иван Иванович")
+        self.assertFalse(user.is_active or user.is_staff or user.has_usable_password())
+        self.assertFalse(self.version.decisions.exists())
+        self.assertEqual(self.client.post(self.url, data).status_code, 409)
+        data["marker"] = response.json()["marker"]
+        self.assertContains(self.client.post(self.url, data), "Такая почта уже есть")
+        self.assertEqual(self.version.contacts.count(), 1)
+
     def test_manual_contact(self):
         self.version.details = {"applicant": {"email": self.head.email}}
         self.version.save()
-        data = {"operation": "applicant", "applicant": "none", "marker": self.open_cpd()}
+        data = {"operation": "applicant", "applicant": self.cpd.pk, "marker": self.open_cpd()}
         self.assertFalse(self.version.contacts.exists())
         self.assertEqual(self.client.post(self.url, data).status_code, 302)
-        self.assertIsNone(self.version.contacts.last().applicant)
+        self.assertEqual(self.version.contacts.last().applicant, self.cpd)
         data["marker"] = self.open_cpd()
         self.client.post(self.url, {**data, "applicant": self.head.pk})
         match = self.version.contacts.last()
@@ -132,16 +150,16 @@ class QueueTests(TestCase):
         page = self.client.get(self.url, {"decision": "approve"})
         self.assertContains(page, "Орлов Илья · Руководитель направления · " + self.head.email)
         self.assertNotContains(page, f"{self.cpd.email} · {self.cpd.email}")
-        for key, value in [("leader", self.head.pk), ("applicant", "none"), ("org_0", "new"), ("org_1", "new")]:
+        for key, value in [("leader", self.head.pk), ("applicant", self.cpd.pk), ("org_0", "new"), ("org_1", "new")]:
             self.assertFalse(matching_complete(self.version))
             response = self.client.post(self.url, {"operation": key, key: value, "marker": self.open_cpd()})
             self.assertEqual(response.status_code, 302)
         self.assertTrue(matching_complete(self.version))
         self.assertEqual(self.version.contacts.get(target="leader").leader, self.head)
-        self.assertIsNone(self.version.contacts.get(target="applicant").applicant)
+        self.assertEqual(self.version.contacts.get(target="applicant").applicant, self.cpd)
         forms = {key: form for key, _, form in self.client.get(self.url, {"decision": "approve"}).context["panels"]}
         self.assertEqual(forms["leader"]["leader"].value(), self.head.pk)
-        self.assertEqual(forms["applicant"]["applicant"].value(), "none")
+        self.assertEqual(forms["applicant"]["applicant"].value(), self.cpd.pk)
         self.assertTrue(all(forms[k].confirmed for k in ("leader", "applicant", "org_0", "org_1")))
 
     def test_organizations(self):
@@ -171,7 +189,7 @@ class QueueTests(TestCase):
         self.version.details = valid_details()
         self.version.save()
         marker = self.open_cpd()
-        self.client.post(self.url, {"operation": "applicant", "applicant": "none", "marker": marker})
+        self.client.post(self.url, {"operation": "applicant", "applicant": self.cpd.pk, "marker": marker})
         self.client.post(self.url, {"operation": "org_0", "marker": self.open_cpd(), "org_0": "new"})
         direction = Specialty.objects.first()
         data = {"marker": self.open_cpd(), "operation": "plan", "type": "initiative", "theme": "it",

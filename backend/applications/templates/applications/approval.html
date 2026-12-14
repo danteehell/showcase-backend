@@ -1,7 +1,7 @@
 {% extends "admin/base_site.html" %}
 {% load unfold static %}
 {% block extrahead %}{{ block.super }}{{ panel_media }}
-{% if plan %}
+{% if plan or matches %}
 <link rel="stylesheet" href="{% static 'applications/approval-plan.css' %}">
 <script defer src="{% static 'applications/approval-plan.js' %}"></script>
 {% endif %}{% endblock %}
@@ -22,7 +22,7 @@
             <a href="#decision">К согласованию ↓</a>
         </div>
         {% endif %}
-        {% for heading, rows, quota_plan in version.sections %}
+        {% for heading, rows, quota_plan, match_form in version.sections %}
         <section class="mt-6" {% if quota_plan %}id="team-quotas"{% endif %}>
             <h2 class="bg-base-100 font-semibold mb-4 px-3 py-2 rounded-default text-important dark:bg-white/[.02]">{{ heading }}</h2>
             <dl class="{% fieldset_rows_classes %}">
@@ -30,6 +30,21 @@
                 <div class="form-row field-line flex flex-col px-3 py-2.5 min-h-[59px] border-b border-dashed border-base-200 dark:border-base-800 last:border-b-0 lg:flex-row lg:items-center">
                     <dt class="font-semibold text-important lg:w-56 lg:min-w-56 lg:self-start lg:py-2 pe-3">{% if value.id_for_label %}<label for="{{ value.id_for_label }}">{{ label }}</label>{% else %}{{ label }}{% endif %}</dt>
                     <dd class="readonly flex-1 min-w-0 max-w-2xl break-words {% if label != "Варианты поддержки" %}whitespace-pre-line{% endif %}">{% if value.id_for_label %}{{ value }}{{ value.errors }}{% elif value == None or value == "" %}—{% else %}{{ value }}{% endif %}</dd>
+                </div>
+                {% endfor %}
+                {% for field in match_form %}
+                <div class="form-row field-line flex flex-col px-3 py-2.5 lg:flex-row lg:items-center">
+                    <dt class="font-semibold text-important lg:w-56 lg:min-w-56 pe-3">{{ field.label_tag }}</dt>
+                    <dd class="flex-1 min-w-0">
+                        <form method="post" id="match-{{ field.name }}" action="#match-{{ field.name }}" data-match class="flex flex-wrap items-center gap-3">
+                            {% csrf_token %}
+                            <input type="hidden" name="marker" value="{{ marker }}">
+                            <input type="hidden" name="operation" value="{{ field.name }}">
+                            <div class="w-full max-w-2xl min-w-0">{{ field }}</div>
+                            <button class="bg-primary-600 text-white rounded-default px-3 py-2">Привязать</button>
+                            <span class="text-subtle" role="status">{% if match_form.errors %}{{ match_form.non_field_errors }}{{ field.errors }}{% elif match_form.confirmed %}Привязано{% endif %}</span>
+                        </form>
+                    </dd>
                 </div>
                 {% endfor %}
             </dl>
@@ -87,7 +102,8 @@
         </div>
     {% endif %}
     {% for key, label, form in panels %}
-    <form method="post" {% if form.confirmed != None %}data-match{% endif %} action="#decision" id="match-{{ key }}" class="flex flex-col gap-4 {% if form.confirmed != None %}border border-base-200 dark:border-base-800 rounded-default p-4{% endif %}">
+    {% if key not in matches %}
+    <form method="post" action="#decision" id="match-{{ key }}" class="flex flex-col gap-4">
         {% csrf_token %}
         <input type="hidden" name="marker" value="{{ marker }}">
         <input type="hidden" name="operation" value="{{ key }}">
@@ -111,14 +127,12 @@
         <div class="flex items-center gap-2">{{ form.confirm }}{{ form.confirm.label_tag }}</div>
         {{ form.confirm.errors }}
         {% endif %}
-        {% else %}
-        {{ form.as_div }}
         {% endif %}
         <div class="flex items-center gap-3">
             <button class="bg-primary-600 text-white rounded-default px-3 py-2">{{ label }}</button>
-            {% if form.confirmed != None %}<span class="text-subtle" role="status">{% if form.confirmed %}Сопоставление сохранено{% endif %}</span>{% endif %}
         </div>
     </form>
+    {% endif %}
     {% endfor %}
     </section>
     {% endif %}

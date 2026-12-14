@@ -84,12 +84,13 @@ class ApprovalAdmin(ModelAdmin):
             labels = decision_labels(approval.stage)
             actions = list(labels)
             choice = request.GET.get("decision")
-            if request.method == "POST":
+            if operation in ("decision", "plan"):
                 choice = request.POST.get("action") if operation == "decision" else Action.APPROVE
             selected = next((action for action in actions if action == choice), None)
-            if selected == Action.APPROVE and approval.stage == Stage.CPD:
+            if approval.stage == Stage.CPD:
                 for key, factory in matching_panels(versions[0]):
-                    forms[key] = ("Сохранить", factory)
+                    forms[key] = ("Привязать", factory)
+            if selected == Action.APPROVE and approval.stage == Stage.CPD:
                 forms["plan"] = (labels[selected], PlanForm)
             elif selected:
                 forms["decision"] = (labels[selected], partial(DecisionForm, selected=selected))
@@ -112,13 +113,16 @@ class ApprovalAdmin(ModelAdmin):
                             if request.headers.get("X-Requested-With") == "XMLHttpRequest":
                                 version = versions[0]
                                 version.refresh_from_db()
-                                return JsonResponse({"marker": approval_marker(approval, version), "partner": result})
-                            return redirect(f"{request.path}?decision=approve#match-{key}")
+                                return JsonResponse({"marker": approval_marker(approval, version), "created": result})
+                            return redirect(f"{request.get_full_path()}#match-{key}")
                         return redirect(request.path)
+            if form.errors and request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                return JsonResponse({"error": " ".join(msg for errors in form.errors.values() for msg in errors)}, status=400)
             panels.append((key, label, form))
         plan = next((form for key, _, form in panels if key == "plan"), None)
+        matches = {key: form for key, _, form in panels if hasattr(form, "confirmed")}
         for index, version in enumerate(versions):
-            version.sections = snapshot_sections(version, plan if index == 0 else None)
+            version.sections = snapshot_sections(version, plan, matches) if index == 0 else snapshot_sections(version)
         quotas = approval.agreed.get("quotas", {})
         labels = dict(quota_labels()) if quotas else {}
         context = {
@@ -127,7 +131,7 @@ class ApprovalAdmin(ModelAdmin):
             "title": f"Заявка №{approval.application.application_number} · {approval.get_stage_display()}",
             "opts": self.model._meta,
             "approval": approval, "resend": resend,
-            "actions": actions, "selected": selected, "plan": plan,
+            "matches": matches, "actions": actions, "selected": selected, "plan": plan,
             "panel_media": sum((form.media for _, _, form in panels), Media()),
             "versions": versions, "panels": panels, "marker": marker,
         }
