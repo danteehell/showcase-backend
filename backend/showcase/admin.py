@@ -546,7 +546,7 @@ class ProjectAdmin(ModelAdmin):
         "display_specialties",
         "enrollment_count",
         "spots_remaining",
-        "internship",
+        "internship_display",
         "is_active",
         "updated_at",
     )
@@ -772,13 +772,17 @@ class ProjectAdmin(ModelAdmin):
 
         return super().get_autocomplete_fields(request)
 
+    @admin.display(description="Стажировка", ordering="internship")
+    def internship_display(self, obj):
+        return "Есть" if obj.internship else "Нет"
+
     def get_list_display(self, request):
         if is_curator_user(request):
             return (
                 "title",
                 "enrollment_count",
                 "spots_remaining",
-                "internship",
+                "internship_display",
                 "is_active",
                 "updated_at",
             )

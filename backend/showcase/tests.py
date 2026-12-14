@@ -129,3 +129,14 @@ class ProjectIntegrationBaselineTests(APITestCase):
         legacy.refresh_from_db()
         self.assertEqual(legacy.project_id, response.data["project_id"])
         self.assertEqual(Project.objects.published().get().title, legacy.title)
+
+    def test_internship_column(self):
+        from django.urls import reverse
+
+        self.client.force_login(User.objects.create_user(email="admin@example.test", role="admin"))
+        for enabled in (True, False):
+            Project.objects.create(title=str(enabled), is_published=True, internship=enabled)
+        page = self.client.get(reverse("admin:showcase_project_changelist"))
+        self.assertContains(page, "field-internship_display", count=2)
+        for label in ("Есть", "Нет"):
+            self.assertRegex(page.content.decode(), rf'field-internship_display[^>]*>\s*{label}\s*</td>')
