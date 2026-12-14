@@ -39,6 +39,15 @@ class QueueTests(TestCase):
                 self.assertIn(self.client.post(self.url).status_code, (403, 404))
         self.assertFalse(ApprovalDecision.objects.exists())
 
+    def test_snapshot_has_one_project_style_row_per_field(self):
+        self.client.force_login(self.head)
+        response = self.client.get(self.url)
+        html = response.content.decode()
+        self.assertGreater(html.count("<dt "), 10)
+        self.assertContains(response, 'class="form-row field-line ', count=html.count("<dt "))
+        self.assertEqual(html.count("<dt "), html.count("<dd "))
+        self.assertContains(response, "Контрольная тема")
+
     def open_cpd(self):
         self.case.stage = "cpd"
         self.case.save()
