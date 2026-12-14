@@ -1,6 +1,9 @@
 import logging
 
+from django import forms
 from django.contrib import admin, messages
+
+from applications.snapshot import support_field
 from django.db.models import Count, Prefetch
 from django.urls import NoReverseMatch, reverse
 from django.utils.html import format_html
@@ -504,8 +507,14 @@ class ProjectPartnerInline(TabularInline):
     autocomplete_fields = ("partner",)
 
 
+class ProjectAdminForm(forms.ModelForm):
+    support_kinds = support_field()
+
+
 @admin.register(Project)
 class ProjectAdmin(ModelAdmin):
+    form = ProjectAdminForm
+
     @admin.display(description="Организации")
     def organizations_display(self, obj):
         return ", ".join(str(link.partner) for link in obj.organizations.all())

@@ -13,8 +13,7 @@ from .approval import can_resend_return_link, claim_link_request
 from .matching import ContactForm, OrganizationForm
 from .approval import Stage, last_decision_id
 
-from .forms import ApplicationFieldsForm
-from .intake import SECTIONS
+from .snapshot import snapshot_sections
 from unfold.admin import ModelAdmin
 
 from .approval import Approval, can_decide, roles, visible_approvals
@@ -96,7 +95,7 @@ class ApprovalAdmin(ModelAdmin):
                         return redirect(request.path)
             panels.append((key, label, form))
         for version in versions:
-            version.rows = snapshot_rows(version)
+            version.sections = snapshot_sections(version)
         context = {
             **self.admin_site.each_context(request),
             "title": f"Заявка №{approval.application_id} · {approval.get_stage_display()}",
@@ -112,22 +111,3 @@ def notify_author(request, approval):
         messages.success(request, "Письмо отправлено автору.")
     else:
         messages.error(request, "Письмо не отправлено. Проверьте настройки почты и повторите отправку.")
-
-
-def snapshot_rows(version):
-    for key, field in ApplicationFieldsForm.base_fields.items():
-        yield field.label, version.fields.get(key)
-    for section, form in SECTIONS.items():
-        for key, field in form.base_fields.items():
-            value = version.details.get(section, {}).get(key)
-            if section == "project":
-                value = version.catalog.get(key, value)
-            if value is not None and value != "":
-                if hasattr(field, "choices"):
-                    labels = dict(field.widget.choices)
-                    if isinstance(value, list):
-                        labels = {k: label for _, group in field.choices for k, label in group}
-                        value = ", ".join(labels.get(k, k) for k in value)
-                    else:
-                        value = labels.get(value, value)
-                yield field.label, value
