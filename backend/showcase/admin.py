@@ -6,7 +6,7 @@ from django.contrib import admin, messages
 from applications.snapshot import support_field
 from django.db.models import Count, Prefetch
 from django.urls import NoReverseMatch, reverse
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.contrib.filters.admin import (
@@ -114,6 +114,7 @@ def create_project_from_application(application):
 
 
 class ProjectListItemInline(TabularInline):
+    after_section = "project-showcase"
     model = ProjectListItem
     extra = 0
     fields = ("type", "text")
@@ -147,6 +148,7 @@ class ProjectListItemInline(TabularInline):
 
 
 class ProjectEnrollmentInline(TabularInline):
+    after_section = "project-team"
     model = ProjectEnrollment
     extra = 0
     can_delete = False
@@ -501,7 +503,13 @@ class ProjectApplicationAdmin(AdminOnlyMixin, ModelAdmin):
         super().delete_queryset(request, queryset)
 
 
-class ProjectPartnerInline(TabularInline):
+class ProjectPartnerInline(AdminOnlyMixin, TabularInline):
+    after_section = "project-info"
+
+    def has_add_permission(self, request, obj=None):
+        return is_admin_user(request)
+
+    verbose_name_plural = "Партнёры и заказчики проекта"
     model = ProjectPartner
     extra = 0
     autocomplete_fields = ("partner",)
@@ -606,84 +614,44 @@ class ProjectAdmin(ModelAdmin):
         "created_at",
         "updated_at",
         "enrollment_summary",
+        "applicant_details",
+        "seat_plan",
     )
 
     save_on_top = True
 
-    fieldsets = (
-        (
-            "Основная информация",
-            {
-                "fields": (
-                    "title",
-                    "short_description",
-                    ("is_active", "internship"),
-                ),
-            },
-        ),
-        (
-            "Описание проекта",
-            {
-                "fields": (
-                    "relevance",
-                    "problem",
-                    "goal",
-                    "tasks",
-                    "expected_result",
-                ),
-            },
-        ),
-        (
-            "Направления и параметры",
-            {
-                "fields": (
-                    "type",
-                    "theme",
-                    "specialties",
-                    "difficulty",
-                    "courses",
-                ),
-            },
-        ),
-        (
-            "Место проведения",
-            {
-                "fields": (
-                    "campus",
-                    "location_address",
-                ),
-            },
-        ),
-        (
-            "Партнёрство и сопровождение",
-            {
-                "fields": (
-                    "curator",
-                    "preliminary_budget",
-                    "support_kinds",
-                    "support_details",
-                ),
-            },
-        ),
-        (
-            "Запись студентов",
-            {
-                "fields": (
-                    "spots_remaining",
-                    "enrollment_summary",
-                ),
-            },
-        ),
-        (
-            "Системная информация",
-            {
-                "fields": (
-                    "created_at",
-                    "updated_at",
-                ),
-            },
-        ),
-    )
+    change_form_template = "admin/projects/project/change_form.html"
+
+    @admin.display(description="Контактные данные")
+    def applicant_details(self, obj):
+        submission = getattr(obj, "application", None)
+        applicant = submission.details.get("applicant", {}) if submission else {}
+        contacts = (
+            ("Фамилия, имя, отчество", applicant.get("name") or obj.first_name),
+            ("Место работы", applicant.get("workplace") or obj.workplace),
+            ("Телефон", applicant.get("phone") or obj.phone),
+            ("Telegram", applicant.get("telegram") or obj.telegram_profile),
+            ("MAX", applicant.get("max_contact")),
+            ("Профиль в МАГ", obj.mag_profile),
+            ("Электронная почта", applicant.get("email") or obj.contact_email),
+            ("Источник информации о проектной деятельности", applicant.get("source")),
+        )
+        return format_html_join("", "<p><strong>{}</strong> · {}</p>", (
+            (label, value) for label, value in contacts if value
+        )) or "Данные заявителя отсутствуют"
+
+    @admin.display(description="Согласованный план")
+    def seat_plan(self, obj):
+        approval = getattr(getattr(obj, "application", None), "approval", None)
+        if not approval or not approval.agreed:
+            return "План не указан"
+        from applications.review_plan import quota_labels
+
+        labels = dict(quota_labels())
+        quotas = approval.agreed.get("quotas", {})
+        rows = [("Всего участников", approval.agreed.get("seats", "—"))]
+        rows.extend((labels.get(key, key), count) for key, count in quotas.items())
+        return format_html_join("", "<p>{} · {}</p>", rows)
 
     def has_module_permission(self, request):
         return (
@@ -766,72 +734,37 @@ class ProjectAdmin(ModelAdmin):
         return queryset
 
     def get_fieldsets(self, request, obj=None):
-        if is_curator_user(request):
-            return (
-                (
-                    "Основная информация",
-                    {
-                        "fields": (
-                            "title",
-                            "short_description",
-                            ("is_active", "internship"),
-                        ),
-                    },
-                ),
-                (
-                    "Описание проекта",
-                    {
-                        "fields": (
-                            "relevance",
-                            "problem",
-                            "goal",
-                            "tasks",
-                            "expected_result",
-                        ),
-                    },
-                ),
-                (
-                    "Направления и параметры",
-                    {
-                        "fields": (
-                            "type",
-                            "theme",
-                            "specialties",
-                            "difficulty",
-                            "courses",
-                        ),
-                    },
-                ),
-                (
-                    "Место проведения",
-                    {
-                        "fields": (
-                            "campus",
-                            "location_address",
-                        ),
-                    },
-                ),
-                (
-                    "Запись студентов",
-                    {
-                        "fields": (
-                            "spots_remaining",
-                            "enrollment_summary",
-                        ),
-                    },
-                ),
-                (
-                    "Системная информация",
-                    {
-                        "fields": (
-                            "created_at",
-                            "updated_at",
-                        ),
-                    },
-                ),
-            )
+        sections = []
+        manager = is_admin_user(request)
+        if manager and obj:
+            sections.append(("Информация о заявителе", {"fields": ("applicant_details",)}))
 
-        return super().get_fieldsets(request, obj)
+        description = [
+            "title", ("type", "theme"), "duration", "relevance", "problem",
+            "goal", "tasks", "expected_result",
+        ]
+        if manager:
+            description.append("preliminary_budget")
+        sections.append(("Информация о проекте", {"fields": description, "classes": ("project-info",)}))
+        if manager:
+            sections.extend([
+                ("Руководитель проекта", {"fields": ("curator",)}),
+                ("Нефинансовая поддержка проекта", {"fields": ("support_kinds", "support_details")}),
+            ])
+
+        sections.extend([
+            ("Проектная команда", {
+                "fields": ("specialties", "seat_plan", "spots_remaining", "enrollment_summary"),
+                "classes": ("project-team",),
+            }),
+            ("Параметры витрины", {
+                "fields": ("short_description", "difficulty", "courses", "campus",
+                           "location_address", ("internship", "is_active")),
+                "classes": ("project-showcase",),
+            }),
+            ("Системная информация", {"fields": ("created_at", "updated_at")}),
+        ])
+        return sections
 
     def get_autocomplete_fields(self, request):
         if is_curator_user(request):

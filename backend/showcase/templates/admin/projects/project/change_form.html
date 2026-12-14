@@ -1,0 +1,14 @@
+{% extends "admin/change_form.html" %}
+
+{% block field_sets %}
+    {% for fieldset in adminform %}
+        {% include "admin/includes/fieldset.html" %}
+        {% for inline_admin_formset in inline_admin_formsets %}
+            {% if inline_admin_formset.opts.after_section in fieldset.classes %}
+                {% include inline_admin_formset.opts.template %}
+            {% endif %}
+        {% endfor %}
+    {% endfor %}
+{% endblock %}
+
+{% block inline_field_sets %}{% endblock %}
