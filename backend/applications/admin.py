@@ -65,7 +65,7 @@ class ApprovalAdmin(ModelAdmin):
             forms["contacts"] = ("Сохранить сопоставление людей", ContactForm)
             if versions[0].details.get("partners"):
                 forms["organizations"] = ("Подтвердить организации", OrganizationForm)
-        if can_decide(request.user, approval) and approval.stage == Stage.DEPARTMENT:
+        if can_decide(request.user, approval) and approval.stage in (Stage.DEPARTMENT, Stage.RECTORATE):
             forms["decision"] = ("Записать решение", DecisionForm)
         if request.method == "POST" and (request.POST.get("marker") != marker or operation not in forms):
             return HttpResponse("Обновите карточку заявки.", status=409)

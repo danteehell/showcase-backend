@@ -122,3 +122,26 @@ class QueueTests(TestCase):
         self.assertContains(self.decision(self.head, "reject", reason="Причина"), "Подтвердите отказ")
         self.decision(self.head, "reject", reason="Причина", confirm="on")
         self.assertEqual(self.case.stage, "rejected")
+
+    def test_rector(self):
+        self.decision(self.head, "approve")
+        self.assertEqual(self.decision(self.rector, "approve").status_code, 302)
+        self.assertEqual(self.case.stage, "approved")
+        decision = self.version.decisions.last()
+        self.assertEqual(decision.actor, self.rector)
+        self.assertTrue(decision.created_at)
+        project = self.case.application.project
+        self.assertFalse(project.is_published)
+        self.assertEqual(self.client.get(f"/api/v1/showcase/projects-viewset/{project.pk}/").status_code, 404)
+
+    def test_rector_return_and_stale_post(self):
+        self.decision(self.head, "approve")
+        self.decision(self.rector, "return", reason="Уточнить")
+        self.assertEqual((self.case.stage, self.case.head), ("department", self.head))
+        self.client.force_login(self.head)
+        stale = {"operation": "decision", "action": "approve", "marker": "department-1-0-0-0"}
+        self.assertEqual(self.client.post(self.url, stale).status_code, 409)
+        self.decision(self.head, "approve")
+        self.decision(self.rector, "reject", reason="Причина", confirm="on")
+        self.assertEqual(self.case.stage, "rejected")
+        self.assertEqual(self.version.decisions.count(), 4)
