@@ -196,16 +196,12 @@ SIDEBAR_CUSTOM_CSS = """
     border: 1px solid #E1E8F7 !important;
     border-radius: 20px !important;
     box-shadow: 0 12px 32px rgba(16, 51, 112, .12) !important;
-    overflow-x: hidden;
-    overflow-y: auto;
-    scrollbar-width: none; /* Скрываем скролл в Firefox */
+    overflow: hidden;
 }
 
-/* Скрываем скролл в Chrome, Safari, Edge */
-#nav-sidebar::-webkit-scrollbar {
-    display: none !important;
-    width: 0 !important;
-    height: 0 !important;
+#nav-sidebar-inner {
+    height: 100%;
+    min-height: 0;
 }
 
 @media (min-width: 1280px) {
@@ -303,7 +299,7 @@ USE_TZ = True
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [
-    BASE_DIR / "app" / "static",
+    Path(__file__).resolve().parent.parent / "static",
 ]
 STATICFILES_STORAGE = "whitenoise.storage.CompressedStaticFilesStorage"
 
