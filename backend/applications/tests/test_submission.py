@@ -360,3 +360,64 @@ class SubmissionTests(TestCase):
         matched = self.match(key=key)
         self.assertEqual(matched.status_code, 200, matched.content)
         self.match_complete.assert_called_once()
+
+    def test_guest_revision(self):
+        self.check_revision(False)
+
+    def test_owner_revision(self):
+        self.check_revision(True)
+
+    def check_revision(self, logged_in):
+        from urllib.parse import urlsplit
+        from django.core import mail
+        from django.urls import reverse
+        from users.models import User
+        from projects.models import Project
+
+        if logged_in:
+            owner = User.objects.create_user(email="owner@example.test")
+            self.client.force_login(owner)
+        self.review(self.fields)
+        payload = self.payload(self.match())
+        payload["details"]["quotas"] = {"any": "25"}
+        self.assertEqual(self.post("submit", payload).status_code, 200)
+        application = Application.objects.get()
+        case = application.approval
+        staff = Client()
+        staff.force_login(User.objects.create_user(email="cpd@example.test", role="admin"))
+        url = reverse("admin:applications_approval_change", args=[case.pk])
+        marker = staff.get(url).context["marker"]
+        with self.captureOnCommitCallbacks(execute=True):
+            result = staff.post(url, {"operation": "decision", "marker": marker,
+                                      "action": "return", "reason": "Уточните бюджет"})
+            self.assertEqual(result.status_code, 302)
+            self.assertFalse(mail.outbox)
+        self.assertEqual(mail.outbox[0].to, ["author@example.com"])
+        with self.captureOnCommitCallbacks(execute=True):
+            for _ in range(2):
+                staff.post(url, {"operation": "resend", "version": 1})
+        self.assertEqual(len(mail.outbox), 2)
+        link = urlsplit(next(line for line in mail.outbox[0].body.splitlines() if line.startswith("http"))).path
+        author = Client()
+        if logged_in:
+            author.force_login(owner)
+        else:
+            self.assertEqual(author.get(link).status_code, 302)
+        self.assertContains(author.get(reverse("author_revision", args=[case.pk])), "Уточните бюджет")
+        self.assertEqual(author.post(reverse("author_prepare_revision", args=[case.pk])).status_code, 200)
+        headers = {"HTTP_X_APPLICATION_REVISION": str(case.pk)}
+        data = author.get("/api/draft/", **headers).json()["application"]
+        payload.update(details=data["details"], match_id=None, author_reply="Исправлено")
+        payload["details"]["project"]["budget"] = "1800"
+        payload["details"]["applicant"]["email"] = "changed@example.test"
+        for _ in range(2):
+            response = author.post("/api/submit/", payload, content_type="application/json", **headers)
+            self.assertEqual(response.status_code, 200, response.content)
+            self.assertEqual(response.json()["application_number"], application.pk)
+        case.refresh_from_db()
+        self.assertEqual((case.number, case.stage, case.author_email), (2, "cpd", "author@example.com"))
+        self.assertEqual(Project.objects.get().pk, application.project_id)
+        self.assertEqual(Project.objects.get().preliminary_budget, 1800)
+        self.assertEqual(case.versions.get(number=1).details["project"]["budget"], 0)
+        self.assertEqual(author.get(link).url, reverse("author_request_link"))
+        self.assertContains(staff.get(url), "Исправлено")

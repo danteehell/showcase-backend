@@ -75,6 +75,10 @@ class Application(models.Model):
             )
         ]
 
+    @property
+    def submitted_version(self):
+        return self.submitted_versions.first()
+
     def __str__(self):
         return f"№{self.pk} · {self.title}"
 

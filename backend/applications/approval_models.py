@@ -57,7 +57,7 @@ class Approval(models.Model):
 
 class ApplicationVersion(models.Model):
     approval = models.ForeignKey(Approval, on_delete=models.PROTECT, related_name="versions")
-    source = models.OneToOneField("Application", on_delete=models.PROTECT, related_name="submitted_version")
+    source = models.ForeignKey("Application", on_delete=models.PROTECT, related_name="submitted_versions")
     number = models.PositiveIntegerField()
     catalog = models.JSONField(default=dict)
     fields = models.JSONField()

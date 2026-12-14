@@ -1,4 +1,4 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from .review_plan import PlanForm
 from .decision_forms import DecisionForm
@@ -8,6 +8,8 @@ from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import redirect
 
+from .author_access import send_author_link
+from .approval import can_resend_return_link, claim_link_request
 from .matching import ContactForm, OrganizationForm
 from .approval import Stage, last_decision_id
 
@@ -52,6 +54,15 @@ class ApprovalAdmin(ModelAdmin):
         if request.method == "POST":
             cases = cases.select_for_update()
         approval = get_object_or_404(cases, pk=object_id)
+        resend = can_resend_return_link(request.user, approval)
+        if request.method == "POST" and request.POST.get("operation") == "resend":
+            if not resend or request.POST.get("version") != str(approval.number):
+                raise PermissionDenied
+            if claim_link_request(approval.pk, approval.author_email):
+                transaction.on_commit(lambda: notify_author(request, approval))
+            else:
+                messages.warning(request, "Повторный запрос доступен через пять минут.")
+            return redirect(request.path)
         if request.method == "POST" and not can_decide(request.user, approval):
             raise PermissionDenied
         versions = list(approval.versions.prefetch_related("decisions", "contacts"))
@@ -65,7 +76,7 @@ class ApprovalAdmin(ModelAdmin):
             forms["contacts"] = ("Сохранить сопоставление людей", ContactForm)
             if versions[0].details.get("partners"):
                 forms["organizations"] = ("Подтвердить организации", OrganizationForm)
-        if can_decide(request.user, approval) and approval.stage in (Stage.DEPARTMENT, Stage.RECTORATE):
+        if can_decide(request.user, approval) and approval.stage in (Stage.CPD, Stage.DEPARTMENT, Stage.RECTORATE):
             forms["decision"] = ("Записать решение", DecisionForm)
         if request.method == "POST" and (request.POST.get("marker") != marker or operation not in forms):
             return HttpResponse("Обновите карточку заявки.", status=409)
@@ -79,6 +90,9 @@ class ApprovalAdmin(ModelAdmin):
                     except ValidationError as error:
                         form.add_error(None, error)
                     else:
+                        if approval.stage == Stage.CPD and key == "decision" and form.cleaned_data["action"] == "return":
+                            approval.refresh_from_db()
+                            transaction.on_commit(lambda: notify_author(request, approval))
                         return redirect(request.path)
             panels.append((key, label, form))
         for version in versions:
@@ -87,10 +101,17 @@ class ApprovalAdmin(ModelAdmin):
             **self.admin_site.each_context(request),
             "title": f"Заявка №{approval.application_id} · {approval.get_stage_display()}",
             "opts": self.model._meta,
-            "approval": approval,
+            "approval": approval, "resend": resend,
             "versions": versions, "panels": panels, "marker": marker,
         }
         return TemplateResponse(request, "applications/approval.html", context)
+
+
+def notify_author(request, approval):
+    if send_author_link(approval, request):
+        messages.success(request, "Письмо отправлено автору.")
+    else:
+        messages.error(request, "Письмо не отправлено. Проверьте настройки почты и повторите отправку.")
 
 
 def snapshot_rows(version):
@@ -110,4 +131,3 @@ def snapshot_rows(version):
                     else:
                         value = labels.get(value, value)
                 yield field.label, value
-

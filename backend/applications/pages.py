@@ -122,6 +122,7 @@ def application_page(request, approval_id=None):
         "partner_form": intake_form("partner", PartnerForm, prefix="partner-__index__"),
         "legacy_quota_rows": [row for row in QUOTA_ROWS if row["id"] != "any"],
         "faculties": picker_faculties(),
+        "owned": Approval.objects.filter(application__owner=request.user) if request.user.is_authenticated and not approval else [],
         "revision": approval,
         "return_decision": decision,
     })

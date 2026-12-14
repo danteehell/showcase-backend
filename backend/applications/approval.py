@@ -86,8 +86,10 @@ def append_version(approval, application, author_reply=""):
     )
     approval.stage = Stage.CPD
     approval.department = None
+    approval.direction = None
+    approval.head = None
     approval.agreed = {}
-    approval.save(update_fields=("number", "stage", "department", "agreed"))
+    approval.save(update_fields=("number", "stage", "department", "direction", "head", "agreed"))
     return version
 
 
@@ -179,11 +181,16 @@ def start_revision(approval_id, *, expected_version):
     if approval.revision_draft_id:
         return approval.revision_draft
     version = current_version(approval)
-    draft = Application.objects.create(
-        session_key=uuid4().hex, **version.fields, details=editable_details(version.details),
-        selected_profile_ids=version.selected_profile_ids,
-        editing_session=version.source.editing_session if can_match_profiles(version.source, version.fields) else {},
-    )
+    draft = approval.application
+    draft.session_key = uuid4().hex
+    draft.status = Application.Status.DRAFT
+    draft.submitted_at = None
+    draft.details = editable_details(version.details)
+    if not can_match_profiles(draft, version.fields):
+        draft.editing_session = {}
+    for name, value in version.fields.items():
+        setattr(draft, name, value)
+    draft.save()
     approval.revision_draft = draft
     approval.save(update_fields=("revision_draft",))
     return draft

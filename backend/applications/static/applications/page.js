@@ -3,7 +3,7 @@ import {editingQueue} from "./editing.js?v=8";
 import {applicationFields, sameFields} from "./fields.js";
 import {intakeForm} from "./intake.js?v=4";
 import {profilePicker} from "./profiles.js?v=4";
-import {readDraft, saveDraft} from "./storage.js?v=2";
+import {readDraft, saveDraft} from "./storage.js?v=3";
 
 const form = document.getElementById("application-form");
 const editor = applicationFields(form);

@@ -32,6 +32,13 @@
         {% endfor %}
     </details>
     {% endfor %}
+    {% if resend %}
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="version" value="{{ approval.number }}">
+        <button class="text-primary-600" name="operation" value="resend">Отправить письмо повторно</button>
+    </form>
+    {% endif %}
     {% if approval.agreed %}
     <h2>Согласованный план · {{ approval.agreed.seats }} мест</h2>
     <p>{{ approval.application.project.type }} · {{ approval.application.project.theme }} · {{ approval.application.project.get_duration_display }}</p>

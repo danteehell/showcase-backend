@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="{% static 'applications/page.css' %}?v=11">
     <link rel="stylesheet" href="{% static 'applications/editor.css' %}?v=9">
     <link rel="stylesheet" href="{% static 'applications/profiles.css' %}?v=6">
-    <script type="module" src="{% static 'applications/page.js' %}?v=18"></script>
+    <script type="module" src="{% static 'applications/page.js' %}?v=19"></script>
 </head>
 <body>
     <div class="page">
@@ -28,10 +28,13 @@
                 </div>
             </header>
 
+            {% for item in owned %}
+            <p><a href="{% url 'author_status' item.pk %}">Заявка №{{ item.application_id }} · {{ item.get_stage_display }}</a></p>
+            {% endfor %}
             <form class="card" id="application-form" data-storage="{{ request.session.form_storage }}" novalidate
                   {% if revision %}
                   data-revision="{{ revision.pk }}"
-                  {% if revision.revision_draft_id %}data-revision-draft="{{ revision.revision_draft_id }}"
+                  {% if revision.revision_draft_id %}data-revision-draft="{{ revision.revision_draft_id }}-{{ revision.number }}"
                   {% else %}data-revision-prepare-url="{% url 'author_prepare_revision' revision.pk %}"{% endif %}
                   {% endif %}
                   data-draft-url="{% url 'draft' %}"

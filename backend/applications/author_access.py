@@ -47,7 +47,9 @@ def granted_version(request, approval_id):
 
 
 def has_access(request, approval):
-    return granted_version(request, approval.pk) == approval.number
+    return (
+        request.user.is_authenticated and approval.application.owner_id == request.user.pk
+    ) or granted_version(request, approval.pk) == approval.number
 
 
 def revision_scope(request):
@@ -58,10 +60,15 @@ def revision_scope(request):
         raise PermissionDenied
     approval_id = int(value)
     version = granted_version(request, approval_id)
-    if version is None:
-        raise PermissionDenied
-    approval = Approval.objects.filter(pk=approval_id, revision_draft__isnull=False).select_related("revision_draft").first()
+    approval = Approval.objects.filter(
+        pk=approval_id, revision_draft__isnull=False
+    ).select_related("application", "revision_draft").first()
     if approval is None:
+        raise PermissionDenied
+    if request.user.is_authenticated and approval.application.owner_id == request.user.pk:
+        if approval.stage == Stage.RETURNED or request.resolver_match.url_name == "submit":
+            return approval
+    if version is None:
         raise PermissionDenied
     if approval.stage == Stage.RETURNED and approval.number == version:
         return approval
@@ -143,6 +150,10 @@ def accept_link(request, token):
 @require_POST
 def prepare_revision(request, approval_id):
     version = granted_version(request, approval_id)
+    if request.user.is_authenticated:
+        owned = Approval.objects.filter(pk=approval_id, application__owner=request.user).first()
+        if owned:
+            version = owned.number
     if version is None or not Approval.objects.filter(pk=approval_id, number=version).exists():
         return JsonResponse({"error": "Откройте действующую ссылку на заявку из письма."}, status=403)
     try:

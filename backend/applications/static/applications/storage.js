@@ -1,5 +1,8 @@
-const revisionDraft = document.getElementById("application-form")?.dataset.revisionDraft;
-const key = revisionDraft ? `project-application-revision-${revisionDraft}` : "project-application-" + document.getElementById("application-form").dataset.storage;
+const form = document.getElementById("application-form");
+const revisionDraft = form?.dataset.revisionDraft;
+const key = revisionDraft
+    ? `project-application-revision-${form.dataset.storage}-${revisionDraft}`
+    : `project-application-${form.dataset.storage}`;
 let memory = {};
 
 export function readDraft() {
