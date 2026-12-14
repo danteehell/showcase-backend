@@ -1070,6 +1070,13 @@ def _dashboard_section(
 
 
 def dashboard_callback(request, context):
+    inbox = _dashboard_item(
+        request,
+        "applications.approval",
+        "Входящие заявки",
+        "Рассмотрение и согласование заявок на проекты",
+        "inbox",
+    )
     if is_curator_user(request):
         sections = [
             _dashboard_section(
@@ -1107,6 +1114,7 @@ def dashboard_callback(request, context):
                 "Проектная деятельность",
                 "dashboard",
                 [
+                    inbox,
                     _dashboard_item(
                         request,
                         "showcase.project",
@@ -1336,7 +1344,9 @@ def dashboard_callback(request, context):
         title = "Панель управления"
 
     else:
-        sections = []
+        sections = [
+            _dashboard_section(request, "Проектная деятельность", "dashboard", [inbox])
+        ]
         title = "Панель управления"
 
     context["dashboard_sections"] = [

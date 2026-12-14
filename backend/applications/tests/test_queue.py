@@ -22,6 +22,19 @@ class QueueTests(TestCase):
         self.url = reverse("admin:applications_approval_change", args=[self.case.pk])
         self.queue = reverse("admin:applications_approval_changelist")
 
+    def test_dashboard_inbox(self):
+        for user in (self.cpd, self.head, self.rector, self.curator):
+            with self.subTest(role=user.role):
+                self.client.force_login(user)
+                page = self.client.get(reverse("admin:index"))
+                sections = page.context["dashboard_sections"]
+                if user == self.curator:
+                    self.assertNotContains(page, self.queue)
+                    continue
+                self.assertEqual(sections[0]["title"], "Проектная деятельность")
+                self.assertEqual(sections[0]["items"][0]["url"], self.queue)
+                self.assertContains(page, "Рассмотрение и согласование заявок на проекты")
+
     def test_visibility(self):
         for user in (self.cpd, self.head, self.other, self.rector, self.curator):
             self.client.force_login(user)
