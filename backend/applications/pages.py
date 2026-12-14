@@ -96,6 +96,14 @@ def intake_form(section, form_class, *, prefix=None):
 @never_cache
 @require_GET
 def application_page(request, approval_id=None):
+    from .ownership import drafts
+    from uuid import uuid4
+
+    if request.user.is_authenticated and approval_id is None:
+        choices = list(drafts(request.user))
+        if len(choices) > 1 and request.session.get("selected_draft") not in {d.pk for d in choices}:
+            return render(request, "applications/choose.html", {"drafts": choices})
+    request.session.setdefault("form_storage", uuid4().hex)
     approval = None
     decision = None
     if approval_id is not None:

@@ -29,3 +29,26 @@ class AutosaveTests(TransactionTestCase):
         self.assertEqual(Project.objects.count(), 1)
         self.client.post(f"/api/draft/{ids[0]}/cancel/")
         self.assertFalse(Project.objects.exists())
+
+    def test_ownership(self):
+        from users.models import User
+
+        user = User.objects.create_user(email="author@example.test", first_name="Alex")
+        other = Client()
+        other.force_login(user)
+        url = "/api/draft/"
+        self.assertEqual(other.get(url).json()["initial"]["applicant"]["name"], "Alex")
+        other.post(url + "details/", {"details": {}}, content_type="application/json")
+        payload = {"details": {"applicant": {"email": user.email, "name": "Guest"}}}
+        guest = self.client.post(url + "details/", payload, content_type="application/json").json()["application"]
+        self.assertIsNone(Application.objects.get(pk=guest["id"]).owner)
+        old = self.client.session.session_key
+        self.client.force_login(user)
+        self.assertNotEqual(old, self.client.session.session_key)
+        self.assertContains(self.client.get("/"), "Выберите черновик")
+        self.client.post(f"{url}choose/{guest['id']}/")
+        self.assertEqual(self.client.get(url).json()["application"], guest)
+        self.assertEqual(user.application_set.count(), 2)
+        self.client.logout()
+        self.assertIsNone(self.client.get(url).json()["application"])
+        self.assertEqual(self.client.post(f"{url}choose/{guest['id']}/").status_code, 403)

@@ -401,7 +401,7 @@ async function initialize() {
         editor.write(
             local.dirty !== false || !draft.application ? local.fields ?? draft.application?.fields : draft.application.fields,
         );
-        intake.write(local.detailsDirty ? local.details : draft.application?.details ?? local.details);
+        intake.write(local.detailsDirty ? local.details : draft.application?.details ?? local.details ?? draft.initial);
         ready = true;
         if (local.detailsDirty) flushIntake().catch(() => {});
     } catch {

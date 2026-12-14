@@ -28,7 +28,7 @@
                 </div>
             </header>
 
-            <form class="card" id="application-form" novalidate
+            <form class="card" id="application-form" data-storage="{{ request.session.form_storage }}" novalidate
                   {% if revision %}
                   data-revision="{{ revision.pk }}"
                   {% if revision.revision_draft_id %}data-revision-draft="{{ revision.revision_draft_id }}"

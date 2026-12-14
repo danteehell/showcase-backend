@@ -22,9 +22,12 @@ def owner_session_key(request):
     scope = revision_scope(request)
     if scope:
         return scope.revision_draft.session_key
-    request.session.setdefault("draft_owner", True)
+    if request.user.is_authenticated:
+        from .ownership import account_key
+        return account_key(request)
     if request.session.session_key is None:
         request.session.create()
+    request.session["guest_draft_key"] = request.session.session_key
     return request.session.session_key
 
 
@@ -36,6 +39,10 @@ def draft(request):
         session_key=owner_session_key(request), status=Application.Status.DRAFT
     ).first()
     if application is None:
+        if request.user.is_authenticated:
+            return JsonResponse({"application": None, "initial": {"applicant": {
+                "name": request.user.get_full_name(), "email": request.user.email,
+            }}})
         return JsonResponse({"application": None})
     seats = planned_seats(application.details)
     match = latest_match(application, application.fields, seats) or latest_match(application, application.fields)
@@ -119,7 +126,7 @@ def review(request):
     session_key = owner_session_key(request)
     result, status = run_review(session_key, payload, operation_key)
     response = JsonResponse(result, status=status)
-    if (status >= 500 and not request.headers.get("X-Application-Revision")
+    if (not request.user.is_authenticated and status >= 500 and not request.headers.get("X-Application-Revision")
             and request.COOKIES.get(settings.SESSION_COOKIE_NAME) != session_key):
         set_owner_cookie(request, response)
     return response

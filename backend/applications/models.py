@@ -16,10 +16,13 @@ class Application(models.Model):
         DRAFT = "draft", "Черновик"
         SUBMITTED_BY_AUTHOR = "submitted_by_author", "Отправлено автором"
 
+    owner = models.ForeignKey("users.User", null=True, on_delete=models.PROTECT)
     project = models.OneToOneField("projects.Project", on_delete=models.PROTECT)
 
     @transaction.atomic
     def save(self, *args, **kwargs):
+        if self._state.adding and self.session_key.startswith("user:"):
+            self.owner_id = int(self.session_key.split(":")[1])
         changed = kwargs.get("update_fields")
         if not changed or set(changed).intersection((*APPLICATION_FIELDS, "details")):
             self.project = save_intake(self.project_id, self.fields, self.details)
