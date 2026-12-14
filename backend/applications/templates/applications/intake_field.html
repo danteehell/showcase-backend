@@ -1,0 +1,19 @@
+<div class="intake-field{% if field.name == "source" or field.name == "consent" %} intake-wide{% endif %}">
+    {% if field.field.widget.input_type == "checkbox" %}
+        <label class="intake-check">
+            {{ field }}
+            <span>{{ field.label }}{% if field.field.required %} <span class="required" aria-hidden="true">*</span>{% endif %}</span>
+        </label>
+    {% else %}
+        <label class="intake-label{% if hide_label %} sr-only{% endif %}" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="required" aria-hidden="true">*</span>{% endif %}</label>
+        {% if field.help_text %}<p class="field-help" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
+        {% if show_count %}
+            <div class="field-control">
+                {{ field }}
+                <span class="char-count" id="{{ field.auto_id }}_count" data-intake-count>0/{{ field.field.max_length }}</span>
+            </div>
+        {% else %}
+            {{ field }}
+        {% endif %}
+    {% endif %}
+</div>

@@ -1,0 +1,126 @@
+{% load static %}
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Заявка на проект · Московский Политех</title>
+    <link rel="stylesheet" href="{% static 'applications/page.css' %}?v=11">
+    <link rel="stylesheet" href="{% static 'applications/editor.css' %}?v=9">
+    <link rel="stylesheet" href="{% static 'applications/profiles.css' %}?v=6">
+    <script type="module" src="{% static 'applications/page.js' %}?v=18"></script>
+</head>
+<body>
+    <div class="page">
+        {% include "applications/sidebar.html" %}
+        <main>
+            <header class="hero">
+                <img class="hero-art" src="{% static 'applications/images/hero.png' %}" alt="">
+                <div class="hero-copy">
+                    {% if revision %}
+                        <h1>Доработка заявки №{{ revision.application_id }}</h1>
+                        <p><a href="{% url 'author_status' revision.pk %}">Статус заявки</a></p>
+                    {% else %}
+                        <h1>Подай заявку на <strong>проект</strong></h1>
+                        <p>Опиши идею и проверь текст заявки перед отправкой.</p>
+                    {% endif %}
+                </div>
+            </header>
+
+            <form class="card" id="application-form" novalidate
+                  {% if revision %}
+                  data-revision="{{ revision.pk }}"
+                  {% if revision.revision_draft_id %}data-revision-draft="{{ revision.revision_draft_id }}"
+                  {% else %}data-revision-prepare-url="{% url 'author_prepare_revision' revision.pk %}"{% endif %}
+                  {% endif %}
+                  data-draft-url="{% url 'draft' %}"
+                  data-intake-url="{% url 'save_intake' %}"
+                  data-review-url="{% url 'review' %}"
+                  data-decision-url="{% url 'editing_decision' %}"
+                  data-apply-plan-url="{% url 'apply_profile_plan' %}"
+                  data-match-url="{% url 'profile_matcher' %}"
+                  data-cancel-url="{% url 'cancel_draft' 0 %}"
+                  data-submit-url="{% url 'submit' %}">
+                {% csrf_token %}
+                <noscript><p>Для заполнения и отправки заявки включите JavaScript.</p></noscript>
+                <div class="application-progress">
+                    <ol class="application-steps" aria-label="Этапы заполнения заявки">
+                        <li id="description-step" aria-current="step"><span aria-hidden="true">1</span> Описание проекта</li>
+                        <li id="directions-step"><span aria-hidden="true">2</span> Выбор направлений</li>
+                    </ol>
+                    <p id="directions-preview" class="muted">Выбор направлений откроется, когда проверка завершится и вы разберёте все правки и вопросы.</p>
+                </div>
+
+                {% if return_decision %}
+                    <section class="editing-panel" aria-labelledby="return-heading">
+                        <h2 id="return-heading">Замечания и вопросы</h2>
+                        {{ return_decision.reason|linebreaks }}
+                    </section>
+                {% endif %}
+                {% include "applications/applicant.html" %}
+
+                <fieldset class="intake-section" data-intake-section="project" disabled>
+                    <legend>Информация о проекте</legend>
+                    <div class="intake-grid">
+                        {% include "applications/intake_field.html" with field=project_form.type %}
+                        {% include "applications/intake_field.html" with field=project_form.theme %}
+                    </div>
+                    <fieldset class="fields" id="application-fields" disabled>
+                        <legend class="sr-only">Описание проекта</legend>
+                        <section class="editing-panel" data-common-question hidden></section>
+                        {% include "applications/field.html" with field=form.title %}
+                        {% include "applications/intake_field.html" with field=project_form.duration %}
+                        {% for field in form %}
+                            {% if field.name != "title" %}{% include "applications/field.html" %}{% endif %}
+                        {% endfor %}
+                    </fieldset>
+                    {% include "applications/intake_field.html" with field=project_form.budget %}
+                </fieldset>
+
+                <section class="review-bar" aria-label="Проверка текста заявки">
+                    <p class="muted" id="review-status" role="status"></p>
+                    {% include "applications/ai_button.html" with button_id="review-button" variant="primary" label="Проверить" pending_label="Проверяем…" only %}
+                </section>
+
+                {% include "applications/intake.html" %}
+
+                <div id="next-step" hidden>
+                    {% include "applications/profiles.html" %}
+                </div>
+                <fieldset class="intake-section" data-intake-section="comments" disabled>
+                    <legend>Комментарии</legend>
+                    {% include "applications/intake_field.html" with field=comments_form.text hide_label=True %}
+                </fieldset>
+                {% if revision %}
+                    <div class="intake-section">
+                        <div class="intake-field">
+                            <label class="intake-label" for="author-reply">Ответ на замечания</label>
+                            <textarea id="author-reply" rows="4" maxlength="5000" placeholder="Кратко укажите, что исправили, или ответьте на вопросы" disabled></textarea>
+                        </div>
+                    </div>
+                {% endif %}
+                <p class="muted" id="intake-status" role="status"></p>
+                <p class="message error" id="form-error" role="alert" hidden></p>
+                <footer class="actions" id="draft-actions" hidden>
+                    <button class="button secondary" id="cancel-button" type="button" disabled{% if revision %} hidden{% endif %}>Удалить</button>
+                    <div class="submit-action" id="submit-action" hidden>
+                        <p class="muted" id="selection-hint">Заполните обязательные поля и распределите места</p>
+                        <button class="button primary" id="submit-button" type="submit" aria-describedby="selection-hint" disabled>Отправить заявку <span aria-hidden="true">→</span></button>
+                    </div>
+                </footer>
+            </form>
+
+            <section class="card confirmation" id="confirmation" tabindex="-1" hidden>
+                <h2>Заявка отправлена</h2>
+                <p id="confirmation-number"></p>
+                {% if revision %}
+                    <a class="button secondary" href="{% url 'author_status' revision.pk %}">К статусу заявки</a>
+                {% else %}
+                    <button class="button secondary" id="new-application" type="button">Создать новую заявку</button>
+                {% endif %}
+            </section>
+        </main>
+    </div>
+</body>
+</html>

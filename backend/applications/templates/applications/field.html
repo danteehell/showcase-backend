@@ -1,0 +1,11 @@
+<div class="field {% if field.name == 'title' %}title-field{% endif %}" data-field="{{ field.name }}">
+    <label for="{{ field.id_for_label }}">{{ field.label }} <span class="required" aria-hidden="true">*</span></label>
+    {% if field.help_text %}<p class="field-help" id="{{ field.name }}-help">{{ field.help_text }}</p>{% endif %}
+    <div class="field-control">
+        {{ field }}
+        <span class="char-count" id="{{ field.name }}-count">0/{{ field.field.max_length }}</span>
+    </div>
+    <p class="field-error" id="{{ field.name }}-error" role="alert" hidden></p>
+    <section class="editing-panel" data-questions hidden></section>
+    <section class="editing-panel" data-revision hidden></section>
+</div>

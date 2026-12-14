@@ -1,0 +1,76 @@
+from django.core.validators import MinLengthValidator
+from django.db import models
+
+from .approval_models import ApplicationVersion, Approval, ApprovalDecision, Department, DepartmentMember
+from .prompts import PromptTexts
+from .review_models import ReviewCall
+
+
+APPLICATION_FIELDS = ("title", "relevance", "problem", "goal", "tasks", "result")
+
+
+class Application(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Черновик"
+        SUBMITTED_BY_AUTHOR = "submitted_by_author", "Отправлено автором"
+
+    session_key = models.CharField(max_length=40, db_index=True)
+    status = models.CharField(max_length=24, choices=Status, default=Status.DRAFT)
+    title = models.CharField(
+        "Название проекта", max_length=80, validators=[MinLengthValidator(5)]
+    )
+    relevance = models.TextField(
+        "Актуальность", max_length=1500, validators=[MinLengthValidator(50)]
+    )
+    problem = models.TextField(
+        "Проблема", max_length=1500, validators=[MinLengthValidator(50)]
+    )
+    goal = models.TextField(
+        "Цель", max_length=1000, validators=[MinLengthValidator(50)]
+    )
+    tasks = models.TextField(
+        "Ключевые задачи", max_length=1500, validators=[MinLengthValidator(50)]
+    )
+    result = models.TextField(
+        "Ожидаемый продуктовый результат",
+        max_length=1000,
+        validators=[MinLengthValidator(50)],
+    )
+    details = models.JSONField("Дополнительные сведения", default=dict, blank=True)
+    editing_session = models.JSONField(default=dict, blank=True)
+    selected_profile_ids = models.JSONField(default=list)
+    submitted_at = models.DateTimeField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "applications"
+        verbose_name = "заявка"
+        verbose_name_plural = "заявки"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["session_key"],
+                condition=models.Q(status="draft"),
+                name="one_draft_per_session",
+            )
+        ]
+
+    def __str__(self):
+        return f"№{self.pk} · {self.title}"
+
+    @property
+    def fields(self):
+        return {name: getattr(self, name) for name in APPLICATION_FIELDS}
+
+    def update_fields(self, fields):
+        for name, value in fields.items():
+            setattr(self, name, value)
+        self.save(update_fields=[*fields, "updated_at"])
+
+    def as_draft(self):
+        return {
+            "id": self.pk,
+            "status": self.status,
+            "fields": self.fields,
+            "details": self.details,
+        }

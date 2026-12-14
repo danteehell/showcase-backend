@@ -1,0 +1,12 @@
+<fieldset class="intake-section" data-intake-section="applicant" disabled>
+    <legend>Информация о заявителе</legend>
+    <div class="intake-grid">
+        <div class="intake-wide">
+            {% include "applications/intake_field.html" with field=applicant_form.regulation %}
+            <p class="field-help">Перед подачей заявки ознакомьтесь с <a href="https://drive.google.com/file/d/1KBERORQmmfLmyefZFwggF_iEmkubGYce/view?usp=sharing" target="_blank" rel="noopener noreferrer">регламентом проектной деятельности</a>.</p>
+        </div>
+        {% for field in applicant_form %}
+            {% if field.name != "regulation" %}{% include "applications/intake_field.html" %}{% endif %}
+        {% endfor %}
+    </div>
+</fieldset>

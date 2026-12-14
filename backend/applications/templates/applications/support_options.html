@@ -1,0 +1,15 @@
+<div class="support-options" id="{{ widget.attrs.id }}">
+    {% for label, options, index in widget.optgroups %}
+        <fieldset class="support-group">
+            <legend>{{ label }}</legend>
+            <div class="support-choices">
+                {% for option in options %}
+                    <label class="intake-check">
+                        {% include "django/forms/widgets/input.html" with widget=option only %}
+                        <span>{{ option.label }}</span>
+                    </label>
+                {% endfor %}
+            </div>
+        </fieldset>
+    {% endfor %}
+</div>

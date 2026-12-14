@@ -1,0 +1,215 @@
+.application-progress { margin-bottom: clamp(19px, 1.8vw, 31px); }
+.application-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 22px;
+    color: var(--muted);
+    font-weight: 600;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.application-steps li { display: flex; align-items: center; gap: 8px; }
+.application-steps span {
+    display: grid;
+    place-items: center;
+    width: 1.65em;
+    height: 1.65em;
+    border-radius: 50%;
+    background: #ecf0f8;
+}
+.application-steps li[aria-current="step"] { color: var(--purple); }
+.application-steps li[aria-current="step"] span { background: #e8ecff; }
+#directions-preview { margin-top: 8px; font-size: .9rem; }
+
+fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.fields { display: grid; gap: clamp(26px, 2.26vw, 39px); }
+.field label, .profiles h2 {
+    font-size: clamp(17px, 1.33vw, 23px);
+    font-weight: 650;
+}
+.required { color: #ea4c64; }
+.field-control { position: relative; margin-top: 8px; }
+.field-help { font-size: .9rem; margin-top: 5px; color: var(--muted); }
+.field-control input, .field-control textarea {
+    width: 100%;
+    display: block;
+    color: inherit;
+    background: var(--field);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: clamp(13px, 1vw, 17px) clamp(14px, 1.34vw, 23px);
+    font-size: clamp(16px, 1.22vw, 21px);
+}
+.field-control input { min-height: clamp(51px, 3.94vw, 68px); padding-right: 80px; }
+.field-control textarea {
+    min-height: clamp(124px, 9.5vw, 164px);
+    height: clamp(124px, 9.5vw, 164px);
+    padding-bottom: 30px;
+    resize: vertical;
+}
+.field-control :is(input, textarea)::placeholder { color: #697993; opacity: 1; }
+.char-count {
+    position: absolute;
+    right: 16px;
+    bottom: 6px;
+    pointer-events: none;
+    font-size: clamp(12px, 1.05vw, 18px);
+    color: var(--purple);
+    background: var(--field);
+    border-radius: 6px;
+}
+.title-field .char-count { bottom: 50%; transform: translateY(50%); }
+.field-control > [aria-invalid="true"] { border-color: #d7536c; }
+.field-error { margin-top: 8px; color: #a22242; }
+.editing-panel {
+    margin-top: 12px;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: #f3f6fb;
+    overflow-wrap: anywhere;
+}
+.editing-panel h3 { margin: 0 0 8px; font-size: 1rem; }
+.editing-panel ul { margin: 0 0 12px; padding-inline-start: 1.3em; }
+.editing-panel label { display: block; font-size: 1rem; }
+.editing-panel label + label { margin-top: 12px; }
+.editing-panel textarea {
+    display: block;
+    width: 100%;
+    margin-top: 6px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font: inherit;
+    font-weight: 400;
+    resize: vertical;
+}
+.revision-text { white-space: pre-wrap; }
+.revision-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.review-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin: clamp(23px, 2.26vw, 39px) 0;
+}
+.muted { color: var(--muted); }
+#review-status { margin-top: 4px; }
+.message.error {
+    color: #9e2445;
+    background: #fff2f5;
+    border-radius: 10px;
+    padding: .55em .8em;
+}
+@media (max-width: 540px) {
+    .review-bar { align-items: start; flex-direction: column; }
+}
+
+:is(#application-form, #confirmation) {
+    --form-control-height: 44px;
+    --form-control-padding: 8px 12px;
+}
+
+#application-form .intake-section {
+    margin-block: 18px;
+    padding-block-start: 10px;
+}
+#application-form .intake-section > legend { font-size: 18px; }
+#application-form :is(.intake-label, .field label, .profiles h2) { font-size: 16px; }
+#application-form .intake-grid { row-gap: 12px; }
+#application-form .fields { gap: 14px; }
+#application-form :is(.field-control, .intake-field > :is(input:not([type="checkbox"]), select, textarea)) { margin-top: 6px; }
+
+#application-form :is(.field-control input, .field-control textarea, .intake-field > :is(input:not([type="checkbox"]), select, textarea)) {
+    min-height: var(--form-control-height);
+    padding: var(--form-control-padding);
+    font-size: 16px;
+}
+#application-form .field-control input { padding-inline-end: 80px; }
+#application-form .intake-field > select {
+    padding-inline-end: 36px;
+    background-position: right 18px center, right 12px center;
+}
+@supports (appearance: base-select) and selector(::picker(select)) {
+    #application-form .intake-field > select { padding-inline-end: 12px; }
+}
+#application-form :is(.field-control textarea, .intake-field > textarea) {
+    min-height: 98px;
+    height: 98px;
+}
+#application-form .field-control textarea { padding-bottom: 26px; }
+#application-form .char-count { font-size: 12px; }
+
+:is(#application-form, #confirmation) .button {
+    min-height: var(--form-control-height);
+    padding: 8px 16px;
+    border-radius: 12px;
+    font-size: 14px;
+}
+#confirmation a.button { display: inline-flex; align-items: center; }
+
+#application-form[data-revision] .editing-panel h2 { font-size: 18px; }
+#application-form [data-intake-section="project"] > :is(.intake-grid, .fields) { margin-bottom: 16px; }
+#application-form .review-bar { margin-block: 18px; }
+
+.editing-active {
+    padding: 12px;
+    border: 2px solid var(--accent);
+    border-radius: var(--radius);
+    background: #f5f6ff;
+    scroll-margin-block: 16px;
+}
+.editing-active > .editing-panel {
+    padding: 12px 0 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+}
+#application-form .ai-button {
+    display: inline-grid;
+    place-items: center;
+}
+#application-form .ai-button > span { grid-area: 1 / 1; }
+#application-form .ai-button-pending {
+    position: static;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .45em;
+    visibility: hidden;
+}
+#application-form .ai-button[aria-busy="true"] .ai-button-pending { visibility: visible; }
+
+.answered-question > p + p { margin-top: 6px; }
+.answered-question:not(:last-child) {
+    margin-bottom: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+}
+
+#application-form .actions {
+    align-items: center;
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+}
+#application-form .submit-action {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-inline-start: auto;
+    text-align: start;
+}
+#application-form .submit-action .button { flex-shrink: 0; }
+@media (max-width: 640px) {
+    #application-form .submit-action {
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 8px;
+        text-align: end;
+    }
+}

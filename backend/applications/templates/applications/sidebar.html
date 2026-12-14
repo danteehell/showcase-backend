@@ -1,0 +1,14 @@
+{% load static %}
+<aside class="sidebar" aria-label="Центр проектной деятельности">
+    {% include "applications/brand.html" %}
+    <nav class="sidebar-items" aria-label="Навигация">
+        <a href="https://projects.mospolytech.ru/">
+            <span class="showcase-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span>Витрина проектов</span>
+        </a>
+    </nav>
+    <a class="account" href="{% url 'admin:login' %}">
+        <img src="{% static 'applications/images/account.svg' %}" alt="">
+        Личный кабинет <span aria-hidden="true">›</span>
+    </a>
+</aside>

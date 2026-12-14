@@ -1,0 +1,89 @@
+{% load static %}
+<fieldset class="profiles{% if review_picker %} review-profiles{% endif %}" data-intake-section="team"
+          {% if review_picker %}aria-label="Требуемые направления подготовки"{% else %}aria-labelledby="profiles-heading" disabled{% endif %}>
+    {% if not review_picker %}
+    <header class="profiles-header">
+        <div>
+            <h2 id="profiles-heading">Требуемые направления подготовки</h2>
+            <p class="muted">Распределите места по специальностям и профилям.</p>
+            <p id="match-status" class="muted" role="status"></p>
+        </div>
+        {% include "applications/ai_button.html" with button_id="match-button" variant="secondary" label="Подобрать" pending_label="Подбираем…" only %}
+    </header>
+    {% endif %}
+    <div class="profile-picker" id="profile-picker">
+        <div class="profile-allocation">
+            {% if not review_picker %}{% include "applications/intake_field.html" with field=team_form.seats %}{% endif %}
+            {% if not review_picker %}<div class="intake-field">
+                <label class="intake-label" for="quota-any">Любые специальности</label>
+                <input id="quota-any" name="quota-any" type="number" min="0" step="1" inputmode="numeric" placeholder="Введите число участников"
+                       data-quota="any" aria-label="Число мест без ограничений по специальности">
+            </div>{% endif %}
+            <p id="quota-counts" aria-live="polite"></p>
+        </div>
+        <label class="profile-search">
+            <img src="{% static 'applications/images/search.svg' %}" alt="">
+            <span class="sr-only">Поиск по направлениям</span>
+            <input type="search" id="profile-search" placeholder="Поиск по факультету, специальности или профилю…">
+        </label>
+        <div class="profile-columns">
+            <div class="faculty-list" aria-label="Факультеты">
+                {% for faculty in faculties %}
+                    <button class="faculty" type="button" data-faculty="{{ faculty.code }}"
+                            aria-controls="faculty-{{ forloop.counter }}" aria-expanded="false">
+                        {% if faculty.icon %}
+                            <img class="faculty-icon" src="{% static 'applications/images/' %}{{ faculty.icon }}.svg" alt="">
+                        {% else %}
+                            <span class="faculty-code" aria-hidden="true">{{ faculty.code }}</span>
+                        {% endif %}
+                        <span class="faculty-name">{{ faculty.name }}</span>
+                        <span class="faculty-count" hidden><span class="sr-only">В факультете выбраны направления</span></span>
+                        <span class="faculty-chevron" aria-hidden="true"></span>
+                    </button>
+                {% endfor %}
+            </div>
+            <div class="profile-lists">
+                {% for faculty in faculties %}
+                    <div class="profile-list" id="faculty-{{ forloop.counter }}" hidden>
+                        {% for specialty in faculty.specialties %}
+                            <section class="profile-specialty">
+                                <div class="profile-option specialty-option">
+                                    <label class="profile-choice" for="quota-{{ specialty.quota_id }}">
+                                        <span><span class="profile-code">{{ specialty.code }}</span> {{ specialty.name }}</span>
+                                    </label>
+                                    <input class="profile-seats" id="quota-{{ specialty.quota_id }}" name="quota-{{ specialty.quota_id }}" type="number" min="0" step="1" inputmode="numeric" {% if review_picker %}{% if quota_editable %}form="review-decision"{% else %}readonly{% endif %}{% endif %} placeholder="0"
+                                           data-quota="{{ specialty.quota_id }}" aria-label="Число мест по специальности {{ specialty.name }} в этом факультете">
+                                </div>
+                                {% for profile in specialty.profiles %}
+                                    <div class="profile-option profile-track">
+                                        <label class="profile-choice" for="quota-{{ profile.quota_id }}">
+                                            {{ profile.name }}
+                                            <span class="quota-recommended" hidden>Рекомендация ИИ</span>
+                                        </label>
+                                        <button type="button" class="profile-description-toggle"
+                                                aria-expanded="false" aria-controls="profile-description-{{ profile.id }}">
+                                            <span class="description-action">Описание</span><span class="sr-only">: {{ profile.name }}</span>
+                                        </button>
+                                        <input class="profile-seats" id="quota-{{ profile.quota_id }}" name="quota-{{ profile.quota_id }}" type="number" min="0" step="1" inputmode="numeric" {% if review_picker %}{% if quota_editable %}form="review-decision"{% else %}readonly{% endif %}{% endif %} placeholder="0"
+                                               data-quota="{{ profile.quota_id }}" data-profile-id="{{ profile.id }}" aria-label="Число мест по профилю {{ profile.name }}">
+                                        <p class="profile-description" id="profile-description-{{ profile.id }}" hidden>{{ profile.description }}</p>
+                                    </div>
+                                {% endfor %}
+                            </section>
+                        {% endfor %}
+                    </div>
+                {% endfor %}
+                <p id="no-profiles" class="muted" hidden>По этому запросу специальностей и профилей нет.</p>
+            </div>
+        </div>
+        <section class="profile-legacy" id="legacy-quotas" hidden>
+            <h3>Места, распределённые ранее</h3>
+            {% for row in legacy_quota_rows %}
+                <div class="profile-option" hidden>
+                    <label for="quota-{{ row.id }}">{{ row.label }}{% if row.specialty %}<small>{{ row.specialty }}</small>{% endif %}</label>
+                    <input class="profile-seats" id="quota-{{ row.id }}" {% if review_picker %}name="quota-{{ row.id }}"{% endif %} type="number" min="0" step="1" inputmode="numeric" {% if review_picker %}{% if quota_editable %}form="review-decision"{% else %}readonly{% endif %}{% endif %} placeholder="0" data-quota="{{ row.id }}">
+                </div>
+            {% endfor %}
+        </section>
+    </div>
+</fieldset>

@@ -1,0 +1,29 @@
+<fieldset class="intake-section" data-intake-section="partners" disabled>
+    <legend>Партнёры и заказчики проекта</legend>
+    <p class="field-help">Добавьте хотя бы одного партнёра или заказчика.</p>
+    <div id="partner-rows"></div>
+    <button type="button" class="button secondary" id="add-partner">Добавить партнёра или заказчика</button>
+    <template id="partner-template">
+        <fieldset class="partner-row">
+            <legend data-partner-label></legend>
+            <div class="intake-grid">
+                {% for field in partner_form %}{% include "applications/intake_field.html" %}{% endfor %}
+            </div>
+            <button type="button" class="button secondary" data-remove-partner>Удалить запись</button>
+        </fieldset>
+    </template>
+</fieldset>
+
+<fieldset class="intake-section" data-intake-section="leader" disabled>
+    <legend>Руководитель проекта</legend>
+    {% include "applications/intake_field.html" with field=leader_form.mode %}
+    <div class="intake-grid" id="candidate-fields" hidden>
+        {% for field in leader_form %}{% if field.name != "mode" %}{% include "applications/intake_field.html" %}{% endif %}{% endfor %}
+    </div>
+</fieldset>
+
+<fieldset class="intake-section" data-intake-section="support" disabled>
+    <legend>Нефинансовая поддержка проекта</legend>
+    {{ support_form.kinds }}
+    {% include "applications/intake_field.html" with field=support_form.details show_count=True %}
+</fieldset>
