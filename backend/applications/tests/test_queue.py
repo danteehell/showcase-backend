@@ -86,6 +86,23 @@ class QueueTests(TestCase):
         self.assertContains(response, "Согласовать и направить ректору")
         self.assertNotContains(response, 'name="reason"')
 
+    def test_inline_plan_and_independent_match(self):
+        self.version.details = {"quotas": {"profile:1": 2}}
+        self.version.save()
+        marker = self.open_cpd()
+        page = self.client.get(self.url, {"decision": "approve"})
+        html = page.content.decode()
+        self.assertLess(html.index('name="type"'), html.index('id="decision"'))
+        self.assertLess(html.index('name="profile:1"'), html.index('id="decision"'))
+        self.assertContains(page, 'name="profile:', count=60)
+        self.assertContains(page, 'name="profile:1"', count=1)
+        self.assertNotContains(page, "Параметры проекта и квоты")
+        response = self.client.post(self.url, {
+            "operation": "applicant", "applicant": "none", "marker": marker,
+        }, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        self.assertNotEqual(response.json()["marker"], marker)
+        self.assertEqual(response.json()["marker"], self.client.get(self.url).context["marker"])
+
     def test_manual_contact(self):
         self.version.details = {"applicant": {"email": self.head.email}}
         self.version.save()

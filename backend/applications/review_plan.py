@@ -1,7 +1,7 @@
 from django import forms
 from django.core.exceptions import ValidationError
 from unfold.widgets import (
-    UnfoldAdminIntegerFieldWidget, UnfoldAdminSelectWidget, UnfoldAdminSelectMultipleWidget,
+    UnfoldAdminIntegerFieldWidget, UnfoldAdminSelectWidget, UnfoldAdminSelect2MultipleWidget,
 )
 
 from showcase.models import ProjectApplication
@@ -30,7 +30,7 @@ class PlanForm(forms.Form):
     theme = forms.ChoiceField(label="Тематика", choices=theme_choices, widget=UnfoldAdminSelectWidget)
     duration = forms.ChoiceField(label="Срок", choices=ProjectApplication.Duration.choices, widget=UnfoldAdminSelectWidget)
     specialties = forms.ModelMultipleChoiceField(
-        label="Направления участия", queryset=Specialty.objects.all(), widget=UnfoldAdminSelectMultipleWidget,
+        label="Направления участия", queryset=Specialty.objects.all(), widget=UnfoldAdminSelect2MultipleWidget,
     )
     direction = forms.ChoiceField(label="Направление согласования и руководитель", widget=UnfoldAdminSelectWidget)
     seats = forms.IntegerField(label="Всего мест", min_value=1, max_value=2**31-1, widget=UnfoldAdminIntegerFieldWidget)
@@ -52,6 +52,21 @@ class PlanForm(forms.Form):
                 label=label, min_value=0, max_value=2**31-1, initial=quotas.get(key),
                 required=False, widget=UnfoldAdminIntegerFieldWidget,
             )
+
+        for field in self.fields.values():
+            field.widget.attrs["form"] = "match-plan"
+
+    def quota_groups(self):
+        for faculty in faculties_with_specialties():
+            expanded = False
+            for specialty in faculty["specialties"]:
+                for row in (specialty, *specialty["profiles"]):
+                    field = self[row["quota_id"]]
+                    row["field"] = field
+                    if field.errors or field.value() not in (None, "", 0, "0"):
+                        expanded = True
+            faculty["expanded"] = expanded
+            yield faculty
 
     def clean(self):
         values = super().clean()

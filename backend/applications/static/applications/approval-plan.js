@@ -1,0 +1,91 @@
+(() => {
+    const editor = document.querySelector("#quota-editor");
+    if (!editor) return;
+    const groups = [...editor.querySelectorAll("details")];
+    const search = editor.querySelector("input[type=search]");
+    const summary = editor.querySelector("output");
+    const total = document.querySelector("#id_seats");
+    const any = document.querySelector("#id_any");
+
+    function updateTotals() {
+        let used = Number(any.value);
+        for (const group of groups) {
+            const count = [...group.querySelectorAll("input")].reduce((sum, input) => sum + Number(input.value), 0);
+            group.querySelector("[data-total]").textContent = count ? " · Мест: " + count : "";
+            used += count;
+        }
+        summary.textContent = "Указано мест: " + used + " из " + (total.value || 0);
+        summary.classList.toggle("text-red-600", used !== Number(total.value));
+    }
+
+    for (const field of [editor, total, any]) field.addEventListener("input", updateTotals);
+    updateTotals();
+
+    const normalize = text => text.trim().toLowerCase().replaceAll("ё", "е");
+    function filter() {
+        const query = normalize(search.value);
+        for (const group of groups) {
+            if (!query) {
+                group.hidden = false;
+                if (group.dataset.open) group.open = group.dataset.open === "true";
+                delete group.dataset.open;
+                group.querySelectorAll("[hidden]").forEach(row => row.hidden = false);
+                continue;
+            }
+            group.dataset.open ??= String(group.open);
+            const faculty = normalize(group.querySelector("summary span").textContent).includes(query);
+            for (const specialty of group.querySelectorAll("[data-specialty]")) {
+                const match = faculty || normalize(specialty.querySelector("label").textContent).includes(query);
+                for (const row of specialty.querySelectorAll("[data-profile]")) {
+                    row.hidden = !match && !normalize(row.querySelector("label").textContent).includes(query);
+                }
+                specialty.hidden = !match && !specialty.querySelector("[data-profile]:not([hidden])");
+            }
+            group.hidden = !group.querySelector("[data-specialty]:not([hidden])");
+            group.open = !group.hidden;
+        }
+        editor.querySelector("[data-empty]").hidden = groups.some(group => !group.hidden);
+    }
+    search.addEventListener("input", filter);
+    editor.addEventListener("invalid", event => {
+        search.value = "";
+        filter();
+        event.target.closest("details").open = true;
+    }, true);
+
+    // Save one match without reloading or replacing unsaved plan fields.
+    const forms = [...document.querySelectorAll("form[data-match]")];
+    const buttons = document.querySelectorAll("#decision form button");
+    for (const form of forms) {
+        const status = form.querySelector("[role=status]");
+        const select = form.querySelector("select");
+        django.jQuery(select).on("change", () => status.textContent = "Изменения не сохранены");
+        form.addEventListener("submit", async event => {
+            event.preventDefault();
+            const data = new FormData(form);
+            buttons.forEach(button => button.disabled = true);
+            select.disabled = true;
+            status.textContent = "Сохранение…";
+            try {
+                const response = await fetch(form.action, {
+                    method: "POST", body: data, headers: {"X-Requested-With": "XMLHttpRequest"},
+                });
+                if (!response.ok) throw new Error();
+                const {marker, partner} = await response.json();
+                if (partner) {
+                    for (const field of document.querySelectorAll("select[name^=org_]")) {
+                        field.add(new Option(partner.name + " · №" + partner.id, partner.id, false, field === select));
+                    }
+                    django.jQuery(select).trigger("change.select2");
+                }
+                document.querySelectorAll("#decision input[name=marker]").forEach(input => input.value = marker);
+                status.textContent = "Сопоставление сохранено";
+            } catch {
+                status.textContent = "Не удалось подтвердить сохранение. Обновите карточку.";
+            } finally {
+                select.disabled = false;
+                buttons.forEach(button => button.disabled = false);
+            }
+        });
+    }
+})();

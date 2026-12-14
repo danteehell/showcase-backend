@@ -1,6 +1,10 @@
 {% extends "admin/base_site.html" %}
-{% load unfold %}
-{% block extrahead %}{{ block.super }}{{ panel_media }}{% endblock %}
+{% load unfold static %}
+{% block extrahead %}{{ block.super }}{{ panel_media }}
+{% if plan %}
+<link rel="stylesheet" href="{% static 'applications/approval-plan.css' %}">
+<script defer src="{% static 'applications/approval-plan.js' %}"></script>
+{% endif %}{% endblock %}
 {% block content %}
 <div class="flex flex-col gap-6">
     <div class="flex items-center justify-between gap-3">
@@ -11,17 +15,25 @@
     {% for version in versions %}
     <details class="border border-base-200 rounded-default p-4 dark:border-base-800" {% if forloop.first %}open{% endif %}>
         <summary class="font-semibold cursor-pointer">Версия {{ version.number }} · {{ version.submitted_at }}</summary>
-        {% for heading, rows in version.sections %}
-        <section class="mt-6">
+        {% if plan and forloop.first %}
+        <div id="project-parameters" class="mt-4 flex flex-wrap gap-4 text-primary-600 font-medium">
+            <a href="#id_type">Тип, тематика и срок ↓</a>
+            <a href="#team-quotas">Команда и квоты ↓</a>
+            <a href="#decision">К согласованию ↓</a>
+        </div>
+        {% endif %}
+        {% for heading, rows, quota_plan in version.sections %}
+        <section class="mt-6" {% if quota_plan %}id="team-quotas"{% endif %}>
             <h2 class="bg-base-100 font-semibold mb-4 px-3 py-2 rounded-default text-important dark:bg-white/[.02]">{{ heading }}</h2>
             <dl class="{% fieldset_rows_classes %}">
                 {% for label, value in rows %}
                 <div class="form-row field-line flex flex-col px-3 py-2.5 min-h-[59px] border-b border-dashed border-base-200 dark:border-base-800 last:border-b-0 lg:flex-row lg:items-center">
-                    <dt class="font-semibold text-important lg:w-56 lg:min-w-56 lg:self-start lg:py-2 pe-3">{{ label }}</dt>
-                    <dd class="readonly flex-1 min-w-0 max-w-2xl break-words {% if label != "Варианты поддержки" %}whitespace-pre-line{% endif %}">{% if value == None or value == "" %}—{% else %}{{ value }}{% endif %}</dd>
+                    <dt class="font-semibold text-important lg:w-56 lg:min-w-56 lg:self-start lg:py-2 pe-3">{% if value.id_for_label %}<label for="{{ value.id_for_label }}">{{ label }}</label>{% else %}{{ label }}{% endif %}</dt>
+                    <dd class="readonly flex-1 min-w-0 max-w-2xl break-words {% if label != "Варианты поддержки" %}whitespace-pre-line{% endif %}">{% if value.id_for_label %}{{ value }}{{ value.errors }}{% elif value == None or value == "" %}—{% else %}{{ value }}{% endif %}</dd>
                 </div>
                 {% endfor %}
             </dl>
+            {% if quota_plan %}{% include "applications/approval_quotas.html" %}{% endif %}
         </section>
         {% endfor %}
         {% if version.author_reply %}<p>Ответ автора · {{ version.author_reply }}</p>{% endif %}
@@ -51,35 +63,40 @@
     <h2>Согласованный план · {{ approval.agreed.seats }} мест</h2>
     <p>{{ approval.application.type.name }} · {{ approval.application.theme.name }} · {{ approval.application.get_duration_display }}</p>
     <p>{{ approval.application.specialties.all|join:", " }}</p>
-    {% for key, count in approval.agreed.quotas.items %}<p>{{ key }} — {{ count }}</p>{% endfor %}
+    <dl class="{% fieldset_rows_classes %}">
+        {% for label, count in agreed_quotas %}
+        <div class="flex justify-between gap-4 px-3 py-2 border-b border-dashed border-base-200 dark:border-base-800 last:border-b-0">
+            <dt>{{ label }}</dt><dd class="font-semibold text-important">{{ count }}</dd>
+        </div>
+        {% endfor %}
+    </dl>
     {% endif %}
     {% if actions %}
     <section id="decision" class="flex flex-col gap-4 border border-base-200 dark:border-base-800 rounded-default p-4">
         <h2 class="font-semibold text-important text-lg">Решение</h2>
         <nav aria-label="Выбор решения" class="flex flex-wrap gap-2">
             {% for action in actions %}
-            <a href="?decision={{ action.value }}#decision" {% if action == selected %}aria-current="true"{% endif %}
+            <a href="?decision={{ action.value }}#{% if action.value == "approve" and approval.stage == "cpd" %}id_type{% else %}decision{% endif %}" {% if action == selected %}aria-current="true"{% endif %}
                class="border rounded-default font-medium px-3 py-2 {% if action == selected %}bg-primary-600 border-primary-600 text-white{% else %}border-base-200 dark:border-base-700 text-important hover:bg-base-100 dark:hover:bg-base-800{% endif %}">{{ action.label }}</a>
             {% endfor %}
         </nav>
+    {% if plan %}
+        <div class="flex flex-wrap gap-4 text-primary-600 font-medium">
+            <a href="#id_type">Изменить параметры проекта ↑</a>
+            <a href="#team-quotas">Изменить состав команды и квоты ↑</a>
+        </div>
+    {% endif %}
     {% for key, label, form in panels %}
-    <form method="post" action="#decision" id="match-{{ key }}" class="flex flex-col gap-4 {% if form.confirmed != None %}border border-base-200 dark:border-base-800 rounded-default p-4{% endif %}">
+    <form method="post" {% if form.confirmed != None %}data-match{% endif %} action="#decision" id="match-{{ key }}" class="flex flex-col gap-4 {% if form.confirmed != None %}border border-base-200 dark:border-base-800 rounded-default p-4{% endif %}">
         {% csrf_token %}
         <input type="hidden" name="marker" value="{{ marker }}">
         <input type="hidden" name="operation" value="{{ key }}">
         {% if key == "plan" %}
         {{ form.non_field_errors }}
+        {% if form.errors %}<p role="alert" class="text-red-600">Проверьте параметры проекта, квоты и направление согласования.</p>{% endif %}
         <div class="flex flex-col gap-2">
             {{ form.direction.label_tag }}{{ form.direction }}{{ form.direction.errors }}
         </div>
-        <details {% if form.is_bound %}open{% endif %}>
-            <summary class="font-semibold cursor-pointer">Параметры проекта и квоты</summary>
-            {% for field in form %}
-                {% if field.name != "direction" %}
-                <div class="flex flex-col gap-2 mt-4">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
-                {% endif %}
-            {% endfor %}
-        </details>
         {% elif key == "decision" %}
         {{ form.non_field_errors }}
         {{ form.action }}
@@ -99,7 +116,7 @@
         {% endif %}
         <div class="flex items-center gap-3">
             <button class="bg-primary-600 text-white rounded-default px-3 py-2">{{ label }}</button>
-            {% if form.confirmed %}<span class="text-subtle">Сопоставление сохранено</span>{% endif %}
+            {% if form.confirmed != None %}<span class="text-subtle" role="status">{% if form.confirmed %}Сопоставление сохранено{% endif %}</span>{% endif %}
         </div>
     </form>
     {% endfor %}

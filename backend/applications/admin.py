@@ -2,12 +2,12 @@ from functools import partial
 
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied, ValidationError
-from .review_plan import PlanForm
+from .review_plan import PlanForm, quota_labels
 from .decision_forms import DecisionForm, decision_labels
 from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
 from django.db import transaction
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.forms import Media
 from django.shortcuts import redirect
 
@@ -20,6 +20,13 @@ from .snapshot import snapshot_sections
 from unfold.admin import ModelAdmin
 
 from .approval import Approval, can_decide, roles, visible_approvals
+
+
+def approval_marker(approval, version):
+    marker = f"{approval.stage}-{approval.number}-{last_decision_id(approval)}"
+    if version:
+        marker += f"-{version.organizations.count()}-{version.contacts.count()}"
+    return marker
 
 
 @admin.register(Approval)
@@ -68,9 +75,7 @@ class ApprovalAdmin(ModelAdmin):
         if request.method == "POST" and not can_decide(request.user, approval):
             raise PermissionDenied
         versions = list(approval.versions.prefetch_related("decisions", "contacts"))
-        marker = f"{approval.stage}-{approval.number}-{last_decision_id(approval)}"
-        if versions:
-            marker += f"-{versions[0].organizations.count()}-{versions[0].contacts.count()}"
+        marker = approval_marker(approval, versions[0] if versions else None)
         operation = request.POST.get("operation")
         forms = {}
         actions = []
@@ -96,7 +101,7 @@ class ApprovalAdmin(ModelAdmin):
             if form.is_bound and form.is_valid():
                 if key != "plan" or "preview" not in request.POST:
                     try:
-                        form.save(request.user)
+                        result = form.save(request.user)
                     except ValidationError as error:
                         form.add_error(None, error)
                     else:
@@ -104,17 +109,25 @@ class ApprovalAdmin(ModelAdmin):
                             approval.refresh_from_db()
                             transaction.on_commit(lambda: notify_author(request, approval))
                         if key not in ("decision", "plan"):
+                            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                                version = versions[0]
+                                version.refresh_from_db()
+                                return JsonResponse({"marker": approval_marker(approval, version), "partner": result})
                             return redirect(f"{request.path}?decision=approve#match-{key}")
                         return redirect(request.path)
             panels.append((key, label, form))
-        for version in versions:
-            version.sections = snapshot_sections(version)
+        plan = next((form for key, _, form in panels if key == "plan"), None)
+        for index, version in enumerate(versions):
+            version.sections = snapshot_sections(version, plan if index == 0 else None)
+        quotas = approval.agreed.get("quotas", {})
+        labels = dict(quota_labels()) if quotas else {}
         context = {
+            "agreed_quotas": [(labels.get(key, key), count) for key, count in quotas.items()],
             **self.admin_site.each_context(request),
             "title": f"Заявка №{approval.application.application_number} · {approval.get_stage_display()}",
             "opts": self.model._meta,
             "approval": approval, "resend": resend,
-            "actions": actions, "selected": selected,
+            "actions": actions, "selected": selected, "plan": plan,
             "panel_media": sum((form.media for _, _, form in panels), Media()),
             "versions": versions, "panels": panels, "marker": marker,
         }

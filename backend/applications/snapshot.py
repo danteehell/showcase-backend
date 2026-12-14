@@ -24,25 +24,28 @@ def rows(form, values, keys=None):
         yield field.label, value
 
 
-def snapshot_sections(version):
+def snapshot_sections(version, plan=None):
     details = version.details
-    yield "Информация о заявителе", rows(ApplicantForm, details.get("applicant", {}))
+    yield "Информация о заявителе", rows(ApplicantForm, details.get("applicant", {})), None
     project = details.get("project", {})
     fields = ApplicationFieldsForm.base_fields
     description = []
     for key in ("type", "theme"):
         field = ProjectForm.base_fields[key]
         value = version.catalog.get(key) or dict(field.choices).get(project.get(key), project.get(key))
-        description.append((field.label, value))
+        description.append((field.label, plan[key] if plan else value))
     description.append((fields["title"].label, version.fields.get("title")))
-    description.extend(rows(ProjectForm, project, ("duration",)))
+    if plan:
+        description.append((ProjectForm.base_fields["duration"].label, plan["duration"]))
+    else:
+        description.extend(rows(ProjectForm, project, ("duration",)))
     description.extend(rows(ApplicationFieldsForm, version.fields, ("relevance", "problem", "goal", "tasks", "result")))
     description.extend(rows(ProjectForm, project, ("budget",)))
-    yield "Информация о проекте", description
+    yield "Информация о проекте", description, None
     for index, partner in enumerate(details.get("partners", []), 1):
-        yield f"Партнёры и заказчики проекта · {index}", rows(PartnerForm, partner)
+        yield f"Партнёры и заказчики проекта · {index}", rows(PartnerForm, partner), None
     leader = details.get("leader", {})
-    yield "Руководитель проекта", rows(LeaderForm, leader, ("mode",) if leader.get("mode") == "self" else None)
+    yield "Руководитель проекта", rows(LeaderForm, leader, ("mode",) if leader.get("mode") == "self" else None), None
 
     support = details.get("support", {})
     widget = support_field().widget
@@ -51,13 +54,16 @@ def snapshot_sections(version):
     })
     yield "Нефинансовая поддержка проекта", [
         ("Варианты поддержки", choices), ("Уточнения", support.get("details")),
-    ]
+    ], None
 
     labels = {row["id"]: row["label"] for row in QUOTA_ROWS}
     labels.update(quota_labels())
     for profile in version.catalog.get("profiles", []):
         labels[f"profile:{profile['id']}"] = f"{profile['faculty']} · {profile['code']} · {profile['name']}"
     team = [("Планируемое количество участников проекта", details.get("team", {}).get("seats"))]
-    team.extend((labels.get(key, key), count) for key, count in details.get("quotas", {}).items())
-    yield "Проектная команда", team
-    yield "Дополнительные комментарии", [("Комментарий автора", details.get("comments", {}).get("text"))]
+    if plan:
+        team = [(field.label, field) for field in (plan["specialties"], plan["seats"], plan["any"])]
+    else:
+        team.extend((labels.get(key, key), count) for key, count in details.get("quotas", {}).items())
+    yield "Проектная команда", team, plan
+    yield "Дополнительные комментарии", [("Комментарий автора", details.get("comments", {}).get("text"))], None

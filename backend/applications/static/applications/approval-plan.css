@@ -1,0 +1,17 @@
+#quota-editor .quota-line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 6rem;
+    align-items: center;
+    gap: .75rem;
+    padding: .5rem .75rem;
+    overflow-wrap: anywhere;
+}
+#quota-editor .quota-line[hidden] { display: none; }
+#quota-editor .quota-line input { min-width: 0; width: 100%; }
+#quota-editor .quota-line .errorlist { grid-column: 1 / -1; }
+#quota-editor [data-profile] label {
+    padding-inline-start: 1rem;
+    border-inline-start: 2px solid var(--color-primary-300);
+}
+#team-quotas .select2-container { max-width: 100%; width: 100% !important; }
+#team-quotas, #id_type, #decision { scroll-margin-top: 6rem; }

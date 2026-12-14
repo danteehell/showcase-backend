@@ -1,0 +1,31 @@
+<div id="quota-editor" class="mt-4 flex flex-col gap-3">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 class="font-semibold text-important">Квоты по специальностям и профилям</h3>
+        <output class="font-medium" aria-live="polite"></output>
+    </div>
+    <input type="search" class="border border-base-200 rounded-default px-3 py-2 dark:border-base-700 bg-transparent"
+           placeholder="Найти факультет, специальность или профиль" aria-label="Поиск по квотам">
+    <p hidden data-empty>Ничего не найдено</p>
+    {% for faculty in quota_plan.quota_groups %}
+    <details class="border border-base-200 dark:border-base-800 rounded-default" {% if faculty.expanded %}open{% endif %}>
+        <summary class="cursor-pointer px-3 py-3 font-semibold text-important">
+            <span>{{ faculty.name }} · {{ faculty.code }}</span>
+            <span class="text-primary-600" data-total></span>
+        </summary>
+        {% for specialty in faculty.specialties %}
+        <div data-specialty>
+            <div class="quota-line font-medium bg-base-100 dark:bg-white/[.02]">
+                <label for="{{ specialty.field.id_for_label }}">{{ specialty.code }} · {{ specialty.name }}</label>
+                {{ specialty.field }}{{ specialty.field.errors }}
+            </div>
+            {% for profile in specialty.profiles %}
+            <div class="quota-line border-b border-dashed border-base-200 dark:border-base-800 last:border-b-0" data-profile>
+                <label for="{{ profile.field.id_for_label }}">{{ profile.name }}</label>
+                {{ profile.field }}{{ profile.field.errors }}
+            </div>
+            {% endfor %}
+        </div>
+        {% endfor %}
+    </details>
+    {% endfor %}
+</div>

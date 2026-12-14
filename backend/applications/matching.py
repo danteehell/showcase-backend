@@ -98,11 +98,14 @@ class OrganizationForm(forms.Form):
 
     def save(self, actor):
         selected = self.cleaned_data[f"org_{self.index}"]
+        created = None
         if selected == "new":
             partner = Partner.objects.create(
                 name=self.row["company"], website=self.row["website"] if len(self.row["website"]) <= 200 else None,
             )
             selected = partner.pk
+            created = {"id": selected, "name": partner.name}
         OrganizationMatch.objects.create(
             version=self.version, actor=actor, position=self.index, alias=self.row["company"], partner_id=selected,
         )
+        return created
