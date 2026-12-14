@@ -605,7 +605,6 @@ class ProjectAdmin(ModelAdmin):
         (
             "Основная информация",
             {
-                "classes": ("collapse",),
                 "fields": (
                     "title",
                     "short_description",
@@ -616,7 +615,6 @@ class ProjectAdmin(ModelAdmin):
         (
             "Описание проекта",
             {
-                "classes": ("collapse",),
                 "fields": (
                     "relevance",
                     "problem",
@@ -629,7 +627,6 @@ class ProjectAdmin(ModelAdmin):
         (
             "Направления и параметры",
             {
-                "classes": ("collapse",),
                 "fields": (
                     "type",
                     "theme",
@@ -651,7 +648,6 @@ class ProjectAdmin(ModelAdmin):
         (
             "Партнёрство и сопровождение",
             {
-                "classes": ("collapse",),
                 "fields": (
                     "curator",
                     "preliminary_budget",
@@ -667,13 +663,11 @@ class ProjectAdmin(ModelAdmin):
                     "spots_remaining",
                     "enrollment_summary",
                 ),
-                "classes": ("collapse",),
             },
         ),
         (
             "Системная информация",
             {
-                "classes": ("collapse",),
                 "fields": (
                     "created_at",
                     "updated_at",
@@ -768,7 +762,6 @@ class ProjectAdmin(ModelAdmin):
                 (
                     "Основная информация",
                     {
-                        "classes": ("collapse",),
                         "fields": (
                             "title",
                             "short_description",
@@ -779,7 +772,6 @@ class ProjectAdmin(ModelAdmin):
                 (
                     "Описание проекта",
                     {
-                        "classes": ("collapse",),
                         "fields": (
                             "relevance",
                             "problem",
@@ -792,7 +784,6 @@ class ProjectAdmin(ModelAdmin):
                 (
                     "Направления и параметры",
                     {
-                        "classes": ("collapse",),
                         "fields": (
                             "type",
                             "theme",
@@ -805,7 +796,6 @@ class ProjectAdmin(ModelAdmin):
                 (
                     "Место проведения",
                     {
-                        "classes": ("collapse",),
                         "fields": (
                             "campus",
                             "location_address",
@@ -815,7 +805,6 @@ class ProjectAdmin(ModelAdmin):
                 (
                     "Запись студентов",
                     {
-                        "classes": ("collapse",),
                         "fields": (
                             "spots_remaining",
                             "enrollment_summary",
@@ -825,7 +814,6 @@ class ProjectAdmin(ModelAdmin):
                 (
                     "Системная информация",
                     {
-                        "classes": ("collapse",),
                         "fields": (
                             "created_at",
                             "updated_at",
