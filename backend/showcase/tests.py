@@ -96,6 +96,19 @@ class ProjectIntegrationBaselineTests(APITestCase):
         self.assertContains(edit, 'name="title"')
         self.assertContains(edit, 'name="support_kinds"', count=8)
         self.assertNotContains(edit, 'name="internship"')
+        self.assertContains(edit, 'name="is_active"')
+        for enabled in (True, False):
+            project.is_active = enabled
+            project.support_kinds = ["internships"] if enabled else []
+            project.save()
+            fields = self.client.get(url).context["adminform"]
+            values = {field.field["name"]: field.contents() for section in fields
+                      for line in section for field in line if field.is_readonly}
+            self.assertEqual(values["availability_display"], "Да" if enabled else "Нет")
+            self.assertEqual(values["internship_display"], "Есть" if enabled else "Нет")
+        project.is_active = True
+        project.support_kinds = ["internships"]
+        project.save()
         self.client.logout()
         listing = "/api/v1/showcase/projects/?internship=true"
         self.assertTrue(self.client.get(listing).json()["data"][0]["internship"])

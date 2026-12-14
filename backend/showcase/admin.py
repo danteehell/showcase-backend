@@ -616,6 +616,8 @@ class ProjectAdmin(ModelAdmin):
         "enrollment_summary",
         "applicant_details",
         "support_display",
+        "internship_display",
+        "availability_display",
     )
 
     save_on_top = True
@@ -753,13 +755,14 @@ class ProjectAdmin(ModelAdmin):
                 ("Нефинансовая поддержка проекта", {"fields": (support, "support_details")}),
             ])
 
+        flags = ("internship_display", "availability_display") if getattr(request, "project_preview", False) else ("is_active",)
         sections.extend([
             ("Проектная команда", {
                 "fields": ("specialties", "spots_remaining", "enrollment_summary"),
             }),
             ("Параметры витрины", {
                 "fields": ("short_description", "difficulty", "courses", "campus",
-                           "location_address", "is_active"),
+                           "location_address", *flags),
                 "classes": ("project-showcase",),
             }),
             ("Системная информация", {"fields": ("created_at", "updated_at"), "classes": ("project-end",)}),
@@ -771,6 +774,10 @@ class ProjectAdmin(ModelAdmin):
             return ()
 
         return super().get_autocomplete_fields(request)
+
+    @admin.display(description="Доступен")
+    def availability_display(self, obj):
+        return "Да" if obj.is_active else "Нет"
 
     @admin.display(description="Стажировка", ordering="internship")
     def internship_display(self, obj):
