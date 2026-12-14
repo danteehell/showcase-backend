@@ -6,7 +6,7 @@ from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
-from .approval_models import ApplicationVersion, Approval, ApprovalDecision, DepartmentMember
+from .approval_models import ApplicationVersion, Approval, ApprovalDecision
 from .forms import validated_fields
 from .intake import QUOTA_IDS, ProjectForm, submission_details, whole_rubles
 from .models import Application
@@ -15,7 +15,6 @@ from .seat_allocation import allocation_state, quota_counts
 
 Stage = Approval.Stage
 Action = ApprovalDecision.Action
-GROUPS = {Stage.CPD: "ЦПД", Stage.DEPARTMENT: "Профильное подразделение", Stage.RECTORATE: "Ректорат"}
 NEXT_STAGE = {Stage.CPD: Stage.DEPARTMENT, Stage.DEPARTMENT: Stage.RECTORATE, Stage.RECTORATE: Stage.APPROVED}
 RETURN_STAGE = {Stage.CPD: Stage.RETURNED, Stage.DEPARTMENT: Stage.CPD, Stage.RECTORATE: Stage.DEPARTMENT}
 RETURN_RECIPIENT = {Stage.CPD: "автору", Stage.DEPARTMENT: "ЦПД", Stage.RECTORATE: "профильному подразделению"}
@@ -27,25 +26,26 @@ class StaleApproval(Exception):
 
 
 def roles(user):
-    if not user.is_active:
+    if not user.is_authenticated or not user.is_active or not user.is_staff:
         return set()
-    names = set(user.groups.values_list("name", flat=True))
-    return {stage for stage, name in GROUPS.items() if name in names}
-
-
-def department_ids(user):
-    return DepartmentMember.objects.filter(user=user).values_list("department_id", flat=True)
+    if user.is_admin():
+        return {Stage.CPD}
+    if user.is_direction_head():
+        return {Stage.DEPARTMENT}
+    if user.role == user.Roles.RECTOR:
+        return {Stage.RECTORATE}
+    return set()
 
 
 def visible_approvals(user, queryset=None):
     if queryset is None:
         queryset = Approval.objects.all()
     stages = roles(user)
-    if Stage.CPD in stages or user.is_superuser and user.is_active:
+    if Stage.CPD in stages:
         return queryset
     access = Q(pk__in=[])
     if Stage.DEPARTMENT in stages:
-        access |= Q(department_id__in=department_ids(user))
+        access |= Q(head_id=user.pk)
     if Stage.RECTORATE in stages:
         access |= Q(Exists(ApprovalDecision.objects.filter(
             version__approval_id=OuterRef("pk"), version__number=OuterRef("number"),
@@ -60,7 +60,7 @@ def can_decide(user, approval):
         return Stage.CPD in stages
     if approval.stage not in NEXT_STAGE or approval.stage not in stages:
         return False
-    return approval.stage != Stage.DEPARTMENT or department_ids(user).filter(department_id=approval.department_id).exists()
+    return approval.stage != Stage.DEPARTMENT or approval.head_id == user.pk
 
 
 def append_version(approval, application, author_reply=""):
@@ -243,7 +243,7 @@ def can_resend_return_link(user, approval):
     stages = roles(user)
     if Stage.CPD in stages:
         return True
-    if Stage.DEPARTMENT in stages and not department_ids(user).filter(department_id=approval.department_id).exists():
+    if Stage.DEPARTMENT in stages and not approval.head_id == user.pk:
         stages.discard(Stage.DEPARTMENT)
     return ApprovalDecision.objects.filter(
         pk=last_decision_id(approval), action=Action.RETURN, stage__in=stages,

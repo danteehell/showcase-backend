@@ -220,6 +220,8 @@ class CustomUserAdmin(AdminOnlyMixin, BaseUserAdmin, ModelAdmin):
             or obj.role in (
                 User.Roles.ADMIN,
                 User.Roles.CURATOR,
+                User.Roles.DIRECTION_HEAD,
+                User.Roles.RECTOR,
             )
         )
 

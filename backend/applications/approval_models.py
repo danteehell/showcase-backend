@@ -29,8 +29,8 @@ class Approval(models.Model):
     class Stage(models.TextChoices):
         ARCHIVE = "archive", "Архив"
         CPD = "cpd", "ЦПД"
-        DEPARTMENT = "department", "Профильное подразделение"
-        RECTORATE = "rectorate", "Ректорат"
+        DEPARTMENT = "department", "Руководитель направления"
+        RECTORATE = "rectorate", "Ректор"
         RETURNED = "returned", "На доработке у автора"
         REJECTED = "rejected", "Отклонена"
         APPROVED = "approved", "Согласовано"
@@ -39,6 +39,8 @@ class Approval(models.Model):
     stage = models.CharField("этап", max_length=16, choices=Stage, default=Stage.ARCHIVE, db_index=True)
     number = models.PositiveIntegerField("текущая версия", default=0)
     department = models.ForeignKey(Department, verbose_name="подразделение", null=True, blank=True, on_delete=models.PROTECT)
+    direction = models.ForeignKey("users.Specialty", null=True, on_delete=models.PROTECT)
+    head = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT)
     agreed = models.JSONField(default=dict, blank=True)
     author_email = models.EmailField(blank=True)
     revision_draft = models.ForeignKey("Application", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")

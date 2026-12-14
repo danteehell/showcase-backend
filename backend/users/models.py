@@ -9,7 +9,7 @@ class CustomUserManager(BaseUserManager):
         email = self.normalize_email(email)
 
         if (
-            extra_fields.get("role") in ("admin", "curator")
+            extra_fields.get("role") in ("admin", "curator", "direction_head", "rector")
             or extra_fields.get("is_superuser")
         ):
             extra_fields["is_staff"] = True
@@ -37,6 +37,7 @@ class User(AbstractUser):
     class Roles(models.TextChoices):
         ADMIN = "admin", "Начальник ЦПД"
         DIRECTION_HEAD = "direction_head", "Руководитель направления"
+        RECTOR = "rector", "Ректор"
         DEAN = "dean", "Декан факультета"
         CURATOR = "curator", "Куратор"
         PARTNER = "partner", "Представитель партнёра"
