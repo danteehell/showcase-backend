@@ -206,3 +206,9 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Local workspace files
+.DS_Store
+AGENTS.md
+/docs/integration/plan.md
+/docs/integration/context.md
