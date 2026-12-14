@@ -2,10 +2,10 @@ from rest_framework import serializers
 
 from users.models import Partner, Specialty, User
 
+from projects.models import Project
 from .models import (
     FilterCategory,
     FilterOption,
-    Project,
     ProjectApplication,
     ProjectListItem,
 )

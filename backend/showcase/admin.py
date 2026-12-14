@@ -17,10 +17,10 @@ from users.admin_permissions import (
     is_curator_user,
 )
 
+from projects.models import Project
 from .models import (
     FilterCategory,
     FilterOption,
-    Project,
     ProjectApplication,
     ProjectEnrollment,
     ProjectListItem,
@@ -1120,7 +1120,7 @@ def dashboard_callback(request, context):
                 [
                     _dashboard_item(
                         request,
-                        "showcase.project",
+                        "projects.project",
                         "Мои проекты",
                         "Проекты, закреплённые за вами",
                         "folder_open",
@@ -1150,7 +1150,7 @@ def dashboard_callback(request, context):
                 [
                     _dashboard_item(
                         request,
-                        "showcase.project",
+                        "projects.project",
                         "Проекты",
                         (
                             "Создание, редактирование "

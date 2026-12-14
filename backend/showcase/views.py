@@ -13,9 +13,9 @@ from rest_framework.response import Response
 from users.models import Specialty
 from users.permissions import IsAdminOrCurator
 
+from projects.models import Project
 from .models import (
     FilterCategory,
-    Project,
     ProjectApplication,
     ProjectEnrollment,
     ProjectListItem,

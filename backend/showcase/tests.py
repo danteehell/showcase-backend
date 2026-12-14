@@ -6,7 +6,8 @@ from rest_framework.test import APITestCase
 from tasks.models import Task
 from users.models import User
 
-from .models import Project, ProjectEnrollment
+from projects.models import Project
+from .models import ProjectEnrollment
 
 
 class ProjectIntegrationBaselineTests(APITestCase):

@@ -13,7 +13,7 @@ from .models import AuditEntry
 from .snapshots import create_snapshot
 
 
-TRACKED_APPS = {"showcase", "users", "tasks"}
+TRACKED_APPS = {"projects", "showcase", "users", "tasks"}
 
 
 def should_track(sender, raw=False):
