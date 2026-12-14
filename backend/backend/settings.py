@@ -342,19 +342,17 @@ UNFOLD = {
                 ],
             },
             {
-                "title": _("Согласование"),
-                "items": [{
-                    "title": _("Входящие заявки"),
-                    "icon": "inbox",
-                    "link": reverse_lazy("admin:applications_approval_changelist"),
-                    "permission": lambda request: request.user.is_admin() or request.user.role in ("direction_head", "rector"),
-                }],
-            },
-            {
                 "title": _("Проектная деятельность"),
                 "separator": True,
                 "collapsible": True,
                 "items": [
+                    {
+                        "title": _("Входящие заявки"),
+                        "icon": "inbox",
+                        "link": reverse_lazy("admin:applications_approval_changelist"),
+                        "permission": lambda request: request.user.is_admin()
+                        or request.user.role in ("direction_head", "rector"),
+                    },
                     {
                         "title": _("Все проекты"),
                         "icon": "folder_open",
