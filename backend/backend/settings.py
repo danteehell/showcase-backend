@@ -453,6 +453,12 @@ UNFOLD = {
                         "permission": is_admin_user,
                     },
                     {
+                        "title": _("Ректорат"),
+                        "icon": "assured_workload",
+                        "link": reverse_lazy("admin:users_rectorproxy_changelist"),
+                        "permission": is_admin_user,
+                    },
+                    {
                         "title": _("Представители партнёров"),
                         "icon": "business_center",
                         "link": reverse_lazy("admin:users_partnerproxy_changelist"),

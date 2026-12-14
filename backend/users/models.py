@@ -317,6 +317,13 @@ class DirectionHeadProxy(User):
         verbose_name_plural = "Руководители направлений"
 
 
+class RectorProxy(User):
+    class Meta:
+        proxy = True
+        verbose_name = "Ректор"
+        verbose_name_plural = "Ректорат"
+
+
 class DeanProxy(User):
     class Meta:
         proxy = True

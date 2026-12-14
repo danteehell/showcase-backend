@@ -17,6 +17,7 @@ from .models import (
     Partner,
     PartnerProxy,
     PartnerRepresentative,
+    RectorProxy,
     Specialty,
     StudentProfile,
     StudentProxy,
@@ -427,6 +428,15 @@ class DirectionHeadAdmin(RoleProxyAdmin):
         return ", ".join(
             specialty.code for specialty in specialties
         ) or "-"
+
+
+@admin.register(RectorProxy)
+class RectorAdmin(RoleProxyAdmin):
+    role_value = User.Roles.RECTOR
+    list_display = ("email", "display_full_name", "is_active")
+    list_display_links = ("email",)
+    list_editable = ("is_active",)
+    list_filter = ("is_active",)
 
 
 @admin.register(DeanProxy)
