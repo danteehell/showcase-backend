@@ -2,6 +2,8 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import UserChangeForm, UserCreationForm
 from unfold.admin import ModelAdmin, StackedInline
+from unfold.forms import AdminPasswordChangeForm
+from unfold.widgets import UnfoldAdminPasswordWidget
 
 from .admin_permissions import AdminOnlyMixin
 
@@ -60,6 +62,12 @@ class PartnerRepresentativeInline(StackedInline):
 
 
 class CustomUserCreationForm(UserCreationForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in ("password1", "password2"):
+            field = self.fields[name]
+            field.widget = UnfoldAdminPasswordWidget(attrs=field.widget.attrs)
+
     class Meta(UserCreationForm.Meta):
         model = User
         fields = ("email", "last_name", "first_name", "middle_name", "role")
@@ -185,6 +193,7 @@ class PartnerRepresentativeAdmin(NoActionsAdminMixin, ModelAdmin):
 class CustomUserAdmin(AdminOnlyMixin, BaseUserAdmin, ModelAdmin):
     form = CustomUserChangeForm
     add_form = CustomUserCreationForm
+    change_password_form = AdminPasswordChangeForm
 
     list_display = (
         "email",
