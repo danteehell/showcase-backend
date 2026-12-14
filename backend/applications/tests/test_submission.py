@@ -240,6 +240,15 @@ class SubmissionTests(TestCase):
             [("Тестовый партнёр", "partner"), ("Контрольный заказчик", "customer")],
         )
         self.assertEqual(self.post("submit", payload).json(), response.json())
+        version = application.submitted_version
+        application.project.type.name = "Changed"
+        application.project.type.save()
+        application.project.title = "Changed"
+        application.project.save()
+        version.refresh_from_db()
+        self.assertEqual(version.catalog["type"], "Инициативный")
+        self.assertEqual(version.fields, self.fields)
+        self.assertEqual(version.approval.versions.count(), 1)
 
     def test_quota_without_eligible_profiles_is_invalid(self):
         self.review(self.fields)

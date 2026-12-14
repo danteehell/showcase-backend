@@ -64,9 +64,24 @@ def can_decide(user, approval):
 
 
 def append_version(approval, application, author_reply=""):
+    from .profile_catalog import PROFILES, specialty_map
+
+    project = application.project
+    mapping = specialty_map()
+    profiles = []
+    for item in PROFILES:
+        if item["id"] in application.selected_profile_ids:
+            specialty = mapping[item["id"]]
+            profiles.append({
+                "id": item["id"], "name": item["name"], "faculty": item["faculty"],
+                "code": item["code"], "specialty": specialty.name if specialty else None,
+            })
+    project.specialties.set({mapping[i] for i in application.selected_profile_ids if mapping.get(i)})
     approval.number += 1
     version = ApplicationVersion.objects.create(
         approval=approval, source=application, number=approval.number,
+        catalog={"type": project.type.name if project.type else "", "theme": project.theme.name if project.theme else "",
+                 "profiles": profiles, "allocation_key": application.allocation_key},
         fields=application.fields, details=application.details,
         selected_profile_ids=application.selected_profile_ids, author_reply=author_reply,
         submitted_at=application.submitted_at or application.created_at,

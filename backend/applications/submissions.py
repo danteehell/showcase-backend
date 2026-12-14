@@ -32,7 +32,7 @@ def submit_application(session_key, application_id, match_id, fields, selected_p
         if revision is None:
             return {"error": "Откройте актуальную версию заявки."}, 409
 
-    application = Application.objects.filter(pk=application_id, session_key=session_key).first()
+    application = Application.objects.select_for_update().filter(pk=application_id, session_key=session_key).first()
     if application is None:
         return {"error": "Заявка не найдена."}, 404
 
