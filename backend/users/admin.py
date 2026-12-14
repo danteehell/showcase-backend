@@ -205,7 +205,7 @@ class CustomUserAdmin(AdminOnlyMixin, BaseUserAdmin, ModelAdmin):
     ordering = ("-date_joined",)
 
     fieldsets = (
-        (None, {"fields": ("email", "password")}),
+        (None, {"fields": ("email",)}),
         (
             "Персональная информация",
             {"fields": ("last_name", "first_name", "middle_name")},
@@ -298,7 +298,7 @@ class RoleProxyAdmin(CustomUserAdmin):
     role_inlines = ()
 
     fieldsets = (
-        (None, {"fields": ("email", "password")}),
+        (None, {"fields": ("email",)}),
         (
             "Персональная информация",
             {"fields": ("last_name", "first_name", "middle_name")},
@@ -352,7 +352,7 @@ class StudentAdmin(RoleProxyAdmin):
     readonly_fields = ("enrolled_project",)
 
     fieldsets = (
-        (None, {"fields": ("email", "password")}),
+        (None, {"fields": ("email",)}),
         (
             "Персональная информация",
             {"fields": ("last_name", "first_name", "middle_name")},
