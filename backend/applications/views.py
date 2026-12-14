@@ -63,15 +63,15 @@ def save_intake(request):
         return JsonResponse({"errors": error.message_dict}, status=400)
 
     owner = owner_session_key(request)
-    drafts = Application.objects.filter(session_key=owner, status=Application.Status.DRAFT)
+    drafts = Application.objects.select_for_update().filter(session_key=owner, status=Application.Status.DRAFT)
     if application_id is None:
         application, _ = drafts.get_or_create(session_key=owner, status=Application.Status.DRAFT, defaults={"details": details})
     else:
         application = drafts.filter(pk=application_id).first()
         if application is None:
             return JsonResponse({"error": "Черновик больше недоступен."}, status=409)
-    drafts.filter(pk=application.pk).update(details=details)
     application.details = details
+    application.save(update_fields=["details", "updated_at"])
     return JsonResponse({
         "application": application.as_draft(),
         "allocation": allocation_state(application.pk, details["quotas"]),
@@ -86,7 +86,7 @@ def cancel_draft(request, application_id):
     if not 0 < application_id < 2**63:
         return JsonResponse({"error": "Некорректный номер заявки."}, status=400)
 
-    application = Application.objects.filter(
+    application = Application.objects.select_for_update().filter(
         pk=application_id, session_key=owner_session_key(request)
     ).first()
     if application is None:
@@ -98,7 +98,9 @@ def cancel_draft(request, application_id):
     if application.llm_calls.filter(status=Status.RUNNING).exists():
         return JsonResponse({"error": "Дождитесь завершения проверки или подбора направлений."}, status=409)
 
+    project = application.project
     application.delete()
+    project.delete()
     return JsonResponse({"application": None})
 
 

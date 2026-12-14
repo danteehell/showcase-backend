@@ -123,8 +123,10 @@ def run_review(session_key, payload, operation_key=None):
         if application is None:
             if payload["application_id"] is not None or answers is not None or payload["session_id"] is not None:
                 return STALE, 409
-            application = Application.objects.create(session_key=session_key, **fields)
-            expected_id = None
+            application, created = Application.objects.select_for_update().get_or_create(
+                session_key=session_key, status=Application.Status.DRAFT, defaults=fields,
+            )
+            expected_id = None if created else application.pk
         else:
             expected_id = application.pk
         expire_running_calls(application)

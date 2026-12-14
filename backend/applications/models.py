@@ -1,5 +1,7 @@
 from django.core.validators import MinLengthValidator
-from django.db import models
+from django.db import models, transaction
+
+from projects.service import save_intake
 
 from .approval_models import ApplicationVersion, Approval, ApprovalDecision, Department, DepartmentMember
 from .prompts import PromptTexts
@@ -13,6 +15,15 @@ class Application(models.Model):
     class Status(models.TextChoices):
         DRAFT = "draft", "Черновик"
         SUBMITTED_BY_AUTHOR = "submitted_by_author", "Отправлено автором"
+
+    project = models.OneToOneField("projects.Project", on_delete=models.PROTECT)
+
+    @transaction.atomic
+    def save(self, *args, **kwargs):
+        changed = kwargs.get("update_fields")
+        if not changed or set(changed).intersection((*APPLICATION_FIELDS, "details")):
+            self.project = save_intake(self.project_id, self.fields, self.details)
+        super().save(*args, **kwargs)
 
     session_key = models.CharField(max_length=40, db_index=True)
     status = models.CharField(max_length=24, choices=Status, default=Status.DRAFT)

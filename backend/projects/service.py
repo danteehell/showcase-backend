@@ -1,0 +1,23 @@
+"""Project writes shared by intake and review."""
+from .models import Project
+
+
+def save_intake(project_id, fields, details):
+    description = dict(fields)
+    description["expected_result"] = description.pop("result")
+    parameters = details.get("project", {})
+    budget = str(parameters.get("budget", "")).strip()
+    support = details.get("support", {})
+    description.update(
+        preliminary_budget=int(budget) if budget.isdecimal() and int(budget) <= 10**12 else None,
+        duration=Project.Duration.ONE_SEMESTER if parameters.get("duration") == "semester" else "",
+        support_kinds=support.get("kinds", []),
+        support_details=support.get("details", ""),
+    )
+    if project_id is None:
+        return Project.objects.create(**description)
+    project = Project.objects.select_for_update().get(pk=project_id, is_published=False)
+    for name, value in description.items():
+        setattr(project, name, value)
+    project.save(update_fields=[*description, "updated_at"])
+    return project
