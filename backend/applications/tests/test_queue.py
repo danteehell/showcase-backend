@@ -67,6 +67,25 @@ class QueueTests(TestCase):
         self.client.force_login(self.cpd)
         return self.client.get(self.url).context["marker"]
 
+    def test_decision_fields_follow_choice(self):
+        self.open_cpd()
+        for choice, expected in [
+            ("", set()), ("approve", {"direction", "applicant"}),
+            ("return", {"reason"}), ("reject", {"reason", "confirm"}),
+        ]:
+            response = self.client.get(self.url, {"decision": choice})
+            for name in ("direction", "applicant", "reason", "confirm"):
+                check = self.assertContains if name in expected else self.assertNotContains
+                check(response, f'name="{name}"')
+        self.assertFalse(self.version.decisions.exists())
+        self.assertEqual(self.decision(self.cpd, "approve").status_code, 409)
+        self.client.force_login(self.head)
+        self.case.stage = "department"
+        self.case.save()
+        response = self.client.get(self.url, {"decision": "approve"})
+        self.assertContains(response, "Согласовать и направить ректору")
+        self.assertNotContains(response, 'name="reason"')
+
     def test_manual_contact(self):
         self.version.details = {"applicant": {"email": self.head.email}}
         self.version.save()
@@ -93,7 +112,7 @@ class QueueTests(TestCase):
         }
         self.version.save()
         self.open_cpd()
-        page = self.client.get(self.url)
+        page = self.client.get(self.url, {"decision": "approve"})
         self.assertContains(page, "Орлов Илья · Руководитель направления · " + self.head.email)
         self.assertNotContains(page, f"{self.cpd.email} · {self.cpd.email}")
         for key, value in [("leader", self.head.pk), ("applicant", "none"), ("org_0", "new"), ("org_1", "new")]:
@@ -103,7 +122,7 @@ class QueueTests(TestCase):
         self.assertTrue(matching_complete(self.version))
         self.assertEqual(self.version.contacts.get(target="leader").leader, self.head)
         self.assertIsNone(self.version.contacts.get(target="applicant").applicant)
-        forms = {key: form for key, _, form in self.client.get(self.url).context["panels"]}
+        forms = {key: form for key, _, form in self.client.get(self.url, {"decision": "approve"}).context["panels"]}
         self.assertEqual(forms["leader"]["leader"].value(), self.head.pk)
         self.assertEqual(forms["applicant"]["applicant"].value(), "none")
         self.assertTrue(all(forms[k].confirmed for k in ("leader", "applicant", "org_0", "org_1")))

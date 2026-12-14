@@ -1,7 +1,9 @@
+from functools import partial
+
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from .review_plan import PlanForm
-from .decision_forms import DecisionForm
+from .decision_forms import DecisionForm, decision_labels
 from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
 from django.db import transaction
@@ -12,7 +14,7 @@ from django.shortcuts import redirect
 from .author_access import send_author_link
 from .approval import can_resend_return_link, claim_link_request
 from .matching import matching_panels
-from .approval import Stage, last_decision_id
+from .approval import Action, Stage, last_decision_id
 
 from .snapshot import snapshot_sections
 from unfold.admin import ModelAdmin
@@ -71,12 +73,21 @@ class ApprovalAdmin(ModelAdmin):
             marker += f"-{versions[0].organizations.count()}-{versions[0].contacts.count()}"
         operation = request.POST.get("operation")
         forms = {}
-        if can_decide(request.user, approval) and approval.stage == Stage.CPD:
-            forms["plan"] = ("Согласовать и направить руководителю", PlanForm)
-            for key, factory in matching_panels(versions[0]):
-                forms[key] = ("Сохранить", factory)
+        actions = []
+        selected = None
         if can_decide(request.user, approval) and approval.stage in (Stage.CPD, Stage.DEPARTMENT, Stage.RECTORATE):
-            forms["decision"] = ("Записать решение", DecisionForm)
+            labels = decision_labels(approval.stage)
+            actions = list(labels)
+            choice = request.GET.get("decision")
+            if request.method == "POST":
+                choice = request.POST.get("action") if operation == "decision" else Action.APPROVE
+            selected = next((action for action in actions if action == choice), None)
+            if selected == Action.APPROVE and approval.stage == Stage.CPD:
+                for key, factory in matching_panels(versions[0]):
+                    forms[key] = ("Сохранить", factory)
+                forms["plan"] = (labels[selected], PlanForm)
+            elif selected:
+                forms["decision"] = (labels[selected], partial(DecisionForm, selected=selected))
         if request.method == "POST" and (request.POST.get("marker") != marker or operation not in forms):
             return HttpResponse("Обновите карточку заявки.", status=409)
         panels = []
@@ -93,7 +104,7 @@ class ApprovalAdmin(ModelAdmin):
                             approval.refresh_from_db()
                             transaction.on_commit(lambda: notify_author(request, approval))
                         if key not in ("decision", "plan"):
-                            return redirect(f"{request.path}#match-{key}")
+                            return redirect(f"{request.path}?decision=approve#match-{key}")
                         return redirect(request.path)
             panels.append((key, label, form))
         for version in versions:
@@ -103,6 +114,7 @@ class ApprovalAdmin(ModelAdmin):
             "title": f"Заявка №{approval.application.application_number} · {approval.get_stage_display()}",
             "opts": self.model._meta,
             "approval": approval, "resend": resend,
+            "actions": actions, "selected": selected,
             "panel_media": sum((form.media for _, _, form in panels), Media()),
             "versions": versions, "panels": panels, "marker": marker,
         }

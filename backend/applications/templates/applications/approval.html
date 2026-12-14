@@ -3,7 +3,10 @@
 {% block extrahead %}{{ block.super }}{{ panel_media }}{% endblock %}
 {% block content %}
 <div class="flex flex-col gap-6">
-    <a class="text-primary-600" href="{% url 'admin:applications_approval_changelist' %}">← Входящие заявки</a>
+    <div class="flex items-center justify-between gap-3">
+        <a class="text-primary-600" href="{% url 'admin:applications_approval_changelist' %}">← Входящие заявки</a>
+        {% if actions %}<a class="text-primary-600 font-medium" href="#decision">Перейти к решению ↓</a>{% endif %}
+    </div>
     <p>{{ approval.direction|default:"Направление не назначено" }} · {{ approval.head|default:"Руководитель не назначен" }}</p>
     {% for version in versions %}
     <details class="border border-base-200 rounded-default p-4 dark:border-base-800" {% if forloop.first %}open{% endif %}>
@@ -50,15 +53,47 @@
     <p>{{ approval.application.specialties.all|join:", " }}</p>
     {% for key, count in approval.agreed.quotas.items %}<p>{{ key }} — {{ count }}</p>{% endfor %}
     {% endif %}
+    {% if actions %}
+    <section id="decision" class="flex flex-col gap-4 border border-base-200 dark:border-base-800 rounded-default p-4">
+        <h2 class="font-semibold text-important text-lg">Решение</h2>
+        <nav aria-label="Выбор решения" class="flex flex-wrap gap-2">
+            {% for action in actions %}
+            <a href="?decision={{ action.value }}#decision" {% if action == selected %}aria-current="true"{% endif %}
+               class="border rounded-default font-medium px-3 py-2 {% if action == selected %}bg-primary-600 border-primary-600 text-white{% else %}border-base-200 dark:border-base-700 text-important hover:bg-base-100 dark:hover:bg-base-800{% endif %}">{{ action.label }}</a>
+            {% endfor %}
+        </nav>
     {% for key, label, form in panels %}
-    <form method="post" id="match-{{ key }}" class="flex flex-col gap-4 {% if form.confirmed != None %}border border-base-200 dark:border-base-800 rounded-default p-4{% endif %}">
+    <form method="post" action="#decision" id="match-{{ key }}" class="flex flex-col gap-4 {% if form.confirmed != None %}border border-base-200 dark:border-base-800 rounded-default p-4{% endif %}">
         {% csrf_token %}
         <input type="hidden" name="marker" value="{{ marker }}">
         <input type="hidden" name="operation" value="{{ key }}">
         {% if key == "plan" %}
-        <details {% if form.is_bound %}open{% endif %}><summary class="font-semibold cursor-pointer">Параметры проекта и квоты</summary>
-        {{ form.as_div }}
+        {{ form.non_field_errors }}
+        <div class="flex flex-col gap-2">
+            {{ form.direction.label_tag }}{{ form.direction }}{{ form.direction.errors }}
+        </div>
+        <details {% if form.is_bound %}open{% endif %}>
+            <summary class="font-semibold cursor-pointer">Параметры проекта и квоты</summary>
+            {% for field in form %}
+                {% if field.name != "direction" %}
+                <div class="flex flex-col gap-2 mt-4">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+                {% endif %}
+            {% endfor %}
         </details>
+        {% elif key == "decision" %}
+        {{ form.non_field_errors }}
+        {{ form.action }}
+        {% if form.reason %}
+        <div class="flex flex-col gap-2">
+            {{ form.reason.label_tag }}
+            {{ form.reason }}
+            {{ form.reason.errors }}
+        </div>
+        {% endif %}
+        {% if form.confirm %}
+        <div class="flex items-center gap-2">{{ form.confirm }}{{ form.confirm.label_tag }}</div>
+        {{ form.confirm.errors }}
+        {% endif %}
         {% else %}
         {{ form.as_div }}
         {% endif %}
@@ -68,5 +103,7 @@
         </div>
     </form>
     {% endfor %}
+    </section>
+    {% endif %}
 </div>
 {% endblock %}
