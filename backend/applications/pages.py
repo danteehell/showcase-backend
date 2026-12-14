@@ -2,7 +2,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
-from .approval_models import Approval, ApprovalDecision
+from .models import Approval, ApprovalDecision
 from .author_access import has_access
 from .forms import ApplicationFieldsForm
 from .intake import PartnerForm, quota_catalog, SECTIONS

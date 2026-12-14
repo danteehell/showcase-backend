@@ -6,7 +6,7 @@ from django.utils import timezone
 from ai.contracts import ChatError
 from ai.responses import usage_fields
 
-from .review_models import ReviewCall
+from .models import ReviewCall
 
 
 Status = ReviewCall.Status

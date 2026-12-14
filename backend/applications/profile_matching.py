@@ -13,8 +13,7 @@ from ai.responses import response_content
 from .llm_operations import OPERATION_HTTP_STATUS, Status, complete_call, expire_running_calls
 from showcase.models import ProjectApplication
 from .profile_catalog import profile_ids, profile_prompt
-from .prompts import PromptTexts
-from .review_models import ReviewCall
+from .models import PromptTexts, ReviewCall
 from .reviews import can_match_profiles
 from .seat_allocation import allocation_plan, reserve_size
 

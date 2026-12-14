@@ -6,7 +6,7 @@ from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
-from .approval_models import ApplicationVersion, Approval, ApprovalDecision
+from .models import ApplicationVersion, Approval, ApprovalDecision
 from .intake import whole_rubles
 from showcase.models import ProjectApplication
 from .reviews import can_match_profiles

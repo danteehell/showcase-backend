@@ -2,24 +2,23 @@ from functools import partial
 
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied, ValidationError
-from .review_plan import PlanForm, quota_labels
-from .decision_forms import DecisionForm, decision_labels
-from django.shortcuts import get_object_or_404
-from django.template.response import TemplateResponse
 from django.db import transaction
-from django.http import HttpResponse, JsonResponse
 from django.forms import Media
-from django.shortcuts import redirect
-
-from .author_access import send_author_link
-from .approval import can_resend_return_link, claim_link_request
-from .matching import matching_panels
-from .approval import Action, Stage, last_decision_id
-
-from .snapshot import snapshot_sections
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, redirect
+from django.template.response import TemplateResponse
 from unfold.admin import ModelAdmin
 
-from .approval import Approval, can_decide, roles, visible_approvals
+from .approval import (
+    Action, Stage, can_decide, can_resend_return_link, claim_link_request,
+    last_decision_id, roles, visible_approvals,
+)
+from .author_access import send_author_link
+from .decision_forms import DecisionForm, decision_labels
+from .matching import matching_panels
+from .models import Approval
+from .review_plan import PlanForm, quota_labels
+from .snapshot import snapshot_sections
 
 
 def approval_marker(approval, version):

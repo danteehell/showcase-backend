@@ -1,6 +1,4 @@
-from django.contrib.auth.signals import user_logged_in
 from django.core.exceptions import PermissionDenied
-from django.dispatch import receiver
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 
@@ -13,7 +11,6 @@ def drafts(user):
     )
 
 
-@receiver(user_logged_in)
 def claim_guest(sender, request, user, **kwargs):
     if request is None:
         return

@@ -11,7 +11,7 @@ from ai.responses import response_content
 
 from .llm_operations import OPERATION_HTTP_STATUS, Status, complete_call, expire_running_calls
 from showcase.models import APPLICATION_FIELDS, ProjectApplication
-from .prompts import PromptTexts
+from .models import PromptTexts
 from .review_content import editing_messages, parse_editing
 from .review_schema import editing_response_format
 

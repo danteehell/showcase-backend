@@ -13,7 +13,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
 from .approval import LINK_AGE, Stage, StaleApproval, claim_link_request, start_revision
-from .approval_models import Approval, ApprovalDecision
+from .models import Approval, ApprovalDecision
 from showcase.models import ProjectApplication
 
 logger = logging.getLogger(__name__)

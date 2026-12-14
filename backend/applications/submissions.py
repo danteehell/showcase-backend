@@ -2,10 +2,11 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from .approval import Approval, Stage, record_submission
+from .approval import Stage, record_submission
 from .intake import submission_details
 from .llm_operations import Status, expire_running_calls
 from showcase.models import ProjectApplication
+from .models import Approval
 from .profile_catalog import allocation_ids
 from .profile_matching import latest_match
 from .reviews import can_match_profiles
