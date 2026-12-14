@@ -1,13 +1,21 @@
 {% extends "admin/change_form.html" %}
 
+{% block nav-global-side %}
+    {% if project_preview and not is_popup %}
+        <div class="flex flex-row items-center">
+            <a href="{{ edit_url }}" title="Редактировать" aria-label="Редактировать"
+               class="border border-primary-700 bg-primary-600 flex items-center h-[38px] justify-center -my-1 rounded-default w-[38px] hover:bg-primary-600/80 dark:border-primary-500">
+                <span class="material-symbols-outlined text-white" aria-hidden="true">edit</span>
+            </a>
+        </div>
+    {% endif %}
+    {{ block.super }}
+{% endblock %}
+
 {% block form_before %}
-    {% if change %}
+    {% if change and not project_preview %}
         <div class="flex justify-end mb-4">
-            {% if project_preview %}
-                <a href="{{ edit_url }}" class="bg-primary-600 text-white rounded-default px-4 py-2 font-medium">Редактировать</a>
-            {% else %}
-                <a href="{{ view_url }}" class="text-primary-600 font-medium">Отменить изменения</a>
-            {% endif %}
+            <a href="{{ view_url }}" class="text-primary-600 font-medium">Отменить изменения</a>
         </div>
     {% endif %}
 {% endblock %}
