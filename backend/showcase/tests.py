@@ -104,6 +104,8 @@ class ProjectIntegrationBaselineTests(APITestCase):
             fields = self.client.get(url).context["adminform"]
             values = {field.field["name"]: field.contents() for section in fields
                       for line in section for field in line if field.is_readonly}
+            self.assertEqual(values["specialties"], "—")
+            self.assertEqual(values["courses"], "—")
             self.assertEqual(values["availability_display"], "Да" if enabled else "Нет")
             self.assertEqual(values["internship_display"], "Есть" if enabled else "Нет")
         project.is_active = True
