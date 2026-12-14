@@ -27,6 +27,9 @@
         {% for match in version.contacts.all %}
         <p>{{ match.actor }} · {{ match.created_at }} · Заявитель — {{ match.applicant|default:"без аккаунта" }} · Кандидат — {{ match.leader|default:"без аккаунта" }}</p>
         {% endfor %}
+        {% for match in version.organizations.all %}
+        <p>{{ match.actor }} · {{ match.created_at }} · {{ match.alias }} → {{ match.partner }}</p>
+        {% endfor %}
     </details>
     {% endfor %}
     {% for key, label, form in panels %}

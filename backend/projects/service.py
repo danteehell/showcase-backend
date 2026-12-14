@@ -24,3 +24,11 @@ def save_intake(project_id, fields, details):
         setattr(project, name, value)
     project.save(update_fields=[*description, "updated_at"])
     return project
+
+
+def set_organizations(project, links):
+    for item in project.organizations.all():
+        if (item.partner_id, item.role) not in links:
+            item.delete()
+    for partner_id, role in sorted(links):
+        project.organizations.get_or_create(partner_id=partner_id, role=role)

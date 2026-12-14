@@ -6,7 +6,7 @@ from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import redirect
 
-from .matching import ContactForm
+from .matching import ContactForm, OrganizationForm
 from .approval import Stage, last_decision_id
 
 from .forms import ApplicationFieldsForm
@@ -54,10 +54,14 @@ class ApprovalAdmin(ModelAdmin):
             raise PermissionDenied
         versions = list(approval.versions.prefetch_related("decisions", "contacts"))
         marker = f"{approval.stage}-{approval.number}-{last_decision_id(approval)}"
+        if versions:
+            marker += f"-{versions[0].organizations.count()}-{versions[0].contacts.count()}"
         operation = request.POST.get("operation")
         forms = {}
         if can_decide(request.user, approval) and approval.stage == Stage.CPD:
             forms["contacts"] = ("Сохранить сопоставление людей", ContactForm)
+            if versions[0].details.get("partners"):
+                forms["organizations"] = ("Подтвердить организации", OrganizationForm)
         if request.method == "POST" and (request.POST.get("marker") != marker or operation not in forms):
             return HttpResponse("Обновите карточку заявки.", status=409)
         panels = []

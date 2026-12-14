@@ -51,7 +51,24 @@ class QueueTests(TestCase):
         self.assertFalse(self.version.contacts.exists())
         self.assertEqual(self.client.post(self.url, data).status_code, 302)
         self.assertIsNone(self.version.contacts.last().applicant)
+        data["marker"] = self.open_cpd()
         self.client.post(self.url, {**data, "applicant": self.head.pk})
         match = self.version.contacts.last()
         self.assertEqual((match.actor, match.applicant), (self.cpd, self.head))
         self.assertIsNone(Application.objects.get().owner)
+
+    def test_organizations(self):
+        from users.models import Partner
+
+        partner = Partner.objects.create(name="Сбербанк")
+        self.version.details = {"partners": [
+            {"kind": role, "company": name, "website": "https://example.test", "contact": "A", "phone": "1"}
+            for role, name in [("partner", "Сбер"), ("customer", "Сбербанк")]
+        ]}
+        self.version.save()
+        data = {"operation": "organizations", "marker": self.open_cpd(), "org_0": partner.pk, "org_1": partner.pk}
+        self.assertEqual(self.client.post(self.url, data).status_code, 302)
+        self.assertEqual(self.client.post(self.url, data).status_code, 409)
+        self.assertEqual(set(self.version.organizations.values_list("alias", flat=True)), {"Сбер", "Сбербанк"})
+        self.assertEqual(set(self.case.application.project.organizations.values_list("role", flat=True)),
+                         {"partner", "customer"})
