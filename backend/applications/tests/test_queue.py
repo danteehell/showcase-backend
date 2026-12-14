@@ -31,6 +31,9 @@ class QueueTests(TestCase):
             else:
                 self.assertEqual(response.context["cl"].result_count, int(allowed))
             self.assertEqual(self.client.get(self.url).status_code, 200 if allowed else 404)
+            if allowed:
+                self.assertContains(self.client.get(self.url), "Контрольная тема")
+                self.assertContains(self.client.get(self.queue, {"q": "Контрольная"}), "Контрольная тема")
             if user != self.head:
                 self.assertIn(self.client.post(self.url).status_code, (403, 404))
         self.assertFalse(ApprovalDecision.objects.exists())

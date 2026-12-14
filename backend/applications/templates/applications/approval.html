@@ -1,0 +1,29 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<div class="flex flex-col gap-6">
+    <a class="text-primary-600" href="{% url 'admin:applications_approval_changelist' %}">← Входящие заявки</a>
+    <p>{{ approval.direction|default:"Направление не назначено" }} · {{ approval.head|default:"Руководитель не назначен" }}</p>
+    {% for version in versions %}
+    <details class="border border-base-200 rounded-default p-4 dark:border-base-800" {% if forloop.first %}open{% endif %}>
+        <summary class="font-semibold cursor-pointer">Версия {{ version.number }} · {{ version.submitted_at }}</summary>
+        <dl class="grid gap-3 mt-4">
+        {% for label, value in version.rows %}
+            <div><dt class="font-semibold">{{ label }}</dt><dd>{{ value|linebreaksbr }}</dd></div>
+        {% endfor %}
+        {% for row in version.details.partners %}
+            <div><dt>{% if row.kind == "customer" %}Заказчик{% else %}Партнёр{% endif %}</dt>
+            <dd>{{ row.company }} · {{ row.website }} · {{ row.contact }} · {{ row.phone }}</dd></div>
+        {% endfor %}
+        <div><dt>Квоты автора</dt><dd>{% for key, count in version.details.quotas.items %}{{ key }} — {{ count }}<br>{% endfor %}</dd></div>
+        <div><dt>Распределение по профилям</dt><dd>{% for key, count in version.details.profile_seats.items %}№{{ key }} — {{ count }} · {% endfor %}</dd></div>
+        </dl>
+        {% if version.author_reply %}<p>Ответ автора · {{ version.author_reply }}</p>{% endif %}
+        {% for decision in version.decisions.all %}
+            <p class="mt-4 font-semibold">{{ decision.created_at }} · {{ decision.actor_name }} · {{ decision.get_stage_display }} · {{ decision.get_action_display }}</p>
+            {{ decision.reason|linebreaks }}
+            {% for key, change in decision.changes.items %}<p>{{ key }} · {{ change.before }} → {{ change.after }}</p>{% endfor %}
+        {% endfor %}
+    </details>
+    {% endfor %}
+</div>
+{% endblock %}
