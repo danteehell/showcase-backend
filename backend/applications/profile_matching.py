@@ -12,7 +12,7 @@ from ai.responses import response_content
 
 from .llm_operations import OPERATION_HTTP_STATUS, Status, complete_call, expire_running_calls
 from showcase.models import ProjectApplication
-from .profile_catalog import PROFILE_IDS
+from .profile_catalog import profile_ids, profile_prompt
 from .prompts import PromptTexts
 from .review_models import ReviewCall
 from .reviews import can_match_profiles
@@ -184,8 +184,9 @@ def run_profile_match(session_key, fields, operation_key, seats=None):
             model = required_setting("AI_MODEL")
             provider = provider_name()
             prompts = PromptTexts.objects.get(pk=1)
+            prompts.profiles = profile_prompt()
             catalog_ids = tuple(catalog_names(prompts.profiles))
-            if set(catalog_ids) != PROFILE_IDS:
+            if not catalog_ids or set(catalog_ids) != profile_ids():
                 raise ImproperlyConfigured("Справочник подбора направлений настроен неверно.")
         except ImproperlyConfigured as error:
             return {"error": str(error)}, 503

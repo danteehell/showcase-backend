@@ -90,6 +90,7 @@ class User(AbstractUser):
 
 
 class Faculty(models.Model):
+    abbreviation = models.CharField("Аббревиатура", max_length=32, unique=True, null=True, blank=True)
     name = models.CharField(
         max_length=255, unique=True, verbose_name="Название факультета"
     )
@@ -138,6 +139,31 @@ class Specialty(models.Model):
 
     def __str__(self):
         return f"{self.code} - {self.name}"
+
+
+class StudyProfile(models.Model):
+    id = models.PositiveIntegerField("Номер профиля", primary_key=True)
+    name = models.CharField("Название профиля", max_length=255)
+    description = models.TextField("Описание", blank=True)
+    faculty = models.ForeignKey(Faculty, on_delete=models.PROTECT, verbose_name="Факультет",
+                                limit_choices_to={"abbreviation__isnull": False})
+    specialty = models.ForeignKey(Specialty, on_delete=models.PROTECT, verbose_name="Направление")
+
+    class Meta:
+        ordering = ["id"]
+        verbose_name = "Профиль подготовки"
+        verbose_name_plural = "Профили подготовки"
+
+    def __str__(self):
+        return self.name
+
+
+class LegacyQuota(models.Model):
+    """Original form labels retained for drafts with numeric quota keys."""
+    id = models.PositiveIntegerField(primary_key=True)
+    level = models.PositiveSmallIntegerField()
+    name = models.TextField()
+    specialty_label = models.CharField(max_length=300, blank=True)
 
 
 class Department(models.Model):

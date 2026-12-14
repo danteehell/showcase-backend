@@ -21,6 +21,7 @@ from .models import (
     Specialty,
     StudentProfile,
     StudentProxy,
+    StudyProfile,
     User,
 )
 
@@ -84,18 +85,45 @@ class SpecialtyAdmin(NoActionsAdminMixin, ModelAdmin):
     list_select_related = ("faculty", "head")
     ordering = ("code",)
 
+    def get_readonly_fields(self, request, obj=None):
+        # Existing quota keys include this value.
+        if obj and obj.studyprofile_set.exists():
+            return ("code",)
+        return super().get_readonly_fields(request, obj)
+
 
 @admin.register(Faculty)
 class FacultyAdmin(NoActionsAdminMixin, ModelAdmin):
-    list_display = ("name", "dean")
+    list_display = ("name", "abbreviation", "dean")
     search_fields = (
         "name",
+        "abbreviation",
         "dean__email",
         "dean__first_name",
         "dean__last_name",
     )
     list_select_related = ("dean",)
     ordering = ("name",)
+
+    def get_readonly_fields(self, request, obj=None):
+        # Existing quota keys include this value.
+        if obj and obj.studyprofile_set.exists():
+            return ("abbreviation",)
+        return super().get_readonly_fields(request, obj)
+
+
+@admin.register(StudyProfile)
+class StudyProfileAdmin(NoActionsAdminMixin, ModelAdmin):
+    list_display = ("id", "name", "faculty", "specialty")
+    search_fields = ("name", "faculty__abbreviation", "specialty__code", "specialty__name")
+    list_filter = ("faculty",)
+    list_select_related = ("faculty", "specialty")
+
+    def get_readonly_fields(self, request, obj=None):
+        return ("id",) if obj else ()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(Department)

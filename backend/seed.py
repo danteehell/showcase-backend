@@ -98,8 +98,6 @@ def run():
     CuratorProfile.objects.all().delete()
 
     Group.objects.all().delete()
-    Specialty.objects.all().delete()
-    Faculty.objects.all().delete()
     Department.objects.all().delete()
 
     Partner.objects.all().delete()
@@ -108,7 +106,7 @@ def run():
     print("=== СОЗДАНИЕ ФАКУЛЬТЕТОВ ===")
 
     faculties = [
-        Faculty.objects.create(name=name)
+        Faculty.objects.get_or_create(name=name)[0]
         for name in [
             "Информационные технологии",
             "Дизайн",
@@ -141,7 +139,7 @@ def run():
     ]
 
     specialties = [
-        Specialty.objects.create(code=code, name=name, faculty=faculty)
+        Specialty.objects.get_or_create(code=code, defaults={"name": name, "faculty": faculty})[0]
         for code, name, faculty in specialties_data
     ]
 

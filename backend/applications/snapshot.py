@@ -2,7 +2,7 @@ from django import forms
 from unfold.widgets import UnfoldAdminCheckboxSelectMultipleWidget
 
 from .forms import ApplicationFieldsForm
-from .intake import ApplicantForm, LeaderForm, PartnerForm, ProjectForm, SupportForm, QUOTA_ROWS
+from .intake import ApplicantForm, LeaderForm, PartnerForm, ProjectForm, SupportForm, quota_catalog
 from .review_plan import quota_labels
 
 
@@ -56,7 +56,7 @@ def snapshot_sections(version, plan=None):
         ("Варианты поддержки", choices), ("Уточнения", support.get("details")),
     ], None
 
-    labels = {row["id"]: row["label"] for row in QUOTA_ROWS}
+    labels = {row["id"]: row["label"] for row in quota_catalog()}
     labels.update(quota_labels())
     for profile in version.catalog.get("profiles", []):
         labels[f"profile:{profile['id']}"] = f"{profile['faculty']} · {profile['code']} · {profile['name']}"

@@ -6,7 +6,7 @@ from .approval import Approval, Stage, record_submission
 from .intake import submission_details
 from .llm_operations import Status, expire_running_calls
 from showcase.models import ProjectApplication
-from .profile_catalog import ALLOCATION_IDS
+from .profile_catalog import allocation_ids
 from .profile_matching import latest_match
 from .reviews import can_match_profiles
 from .seat_allocation import allocation_state
@@ -41,16 +41,17 @@ def submit_application(session_key, application_id, match_id, fields, selected_p
     except ValidationError as error:
         return {"errors": error.message_dict}, 400
 
+    known_quotas = allocation_ids()
     quotas = details["quotas"]
     if application.intake_status == ProjectApplication.IntakeStatus.SUBMITTED_BY_AUTHOR and "profile_seats" not in application.details:
-        if ALLOCATION_IDS.intersection(quotas):
+        if known_quotas.intersection(quotas):
             selected_profile_ids = sorted(int(key.removeprefix("profile:")) for key in quotas if key.startswith("profile:"))
     else:
         allocation = allocation_state(application.allocation_key, quotas)
         if allocation["errors"]:
             return {"errors": {f"quota-{key}": [message] for key, message in allocation["errors"].items()}}, 400
         details["profile_seats"] = {str(key): count for key, count in allocation["profile_seats"].items()}
-        if quotas.keys() <= ALLOCATION_IDS | {"any"} or ALLOCATION_IDS.intersection(quotas):
+        if quotas.keys() <= known_quotas | {"any"} or known_quotas.intersection(quotas):
             selected_profile_ids = sorted(allocation["profile_seats"])
 
     if application.intake_status == ProjectApplication.IntakeStatus.SUBMITTED_BY_AUTHOR:

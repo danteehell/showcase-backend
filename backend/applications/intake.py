@@ -1,11 +1,11 @@
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
-from pathlib import Path
 
 from django import forms
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 
-from .profile_catalog import ALLOCATION_IDS, SPECIALTIES
+from users.models import LegacyQuota
+from .profile_catalog import allocation_ids
 
 
 class PlaceholderSelect(forms.Select):
@@ -142,18 +142,14 @@ SECTIONS = {
 
 
 def quota_catalog():
-    source = Path(__file__).with_name("data") / "team_quotas.txt"
-    for line in source.read_text(encoding="utf-8").splitlines():
-        key, level, *details = line.split("|")
-        if level == "3":
-            code, name, _ = details
-            yield {"id": key, "label": name, "specialty": f"{code} {SPECIALTIES[code]}"}
-        else:
-            yield {"id": key, "level": level, "label": details[0]}
+    yield {"id": "any", "level": "0", "label": "Любые специальности"}
+    for row in LegacyQuota.objects.order_by("pk"):
+        extra = {"specialty": row.specialty_label} if row.level == 3 else {"level": str(row.level)}
+        yield {"id": str(row.pk), "label": row.name, **extra}
 
 
-QUOTA_ROWS = list(quota_catalog())
-QUOTA_IDS = ALLOCATION_IDS | {row["id"] for row in QUOTA_ROWS}
+def quota_ids():
+    return allocation_ids() | {"any"} | {str(pk) for pk in LegacyQuota.objects.values_list("pk", flat=True)}
 
 
 def draft_details(value):
@@ -163,7 +159,7 @@ def draft_details(value):
     quotas = value.get("quotas", {})
     if (
         not isinstance(partners, list) or len(partners) > 100
-        or not isinstance(quotas, dict) or quotas.keys() - QUOTA_IDS
+        or not isinstance(quotas, dict) or quotas.keys() - quota_ids()
         or any(not isinstance(count, str) or len(count) > 16 for count in quotas.values())
     ):
         raise ValidationError({"__all__": ["Некорректные сведения о партнёрах или квотах."]})

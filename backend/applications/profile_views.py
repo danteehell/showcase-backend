@@ -6,7 +6,7 @@ from django.views.decorators.http import require_GET, require_POST
 from .author_access import revision_scope
 from .forms import json_object, validated_fields
 from showcase.models import ProjectApplication
-from .profile_catalog import PROFILE_IDS, faculties
+from .profile_catalog import profile_ids, faculties
 from .profile_matching import latest_match, match_with_plan, planned_seats, run_profile_match
 from .reviews import can_match_profiles
 from .seat_allocation import allocation_state
@@ -66,7 +66,8 @@ def apply_profile_plan(request):
 
     old_quotas = application.details.get("quotas", {})
     allocation = match_with_plan(match)["allocation"]
-    if any(row["profile_id"] not in PROFILE_IDS for row in allocation):
+    known_ids = profile_ids()
+    if any(row["profile_id"] not in known_ids for row in allocation):
         return JsonResponse({"error": "Каталог профилей изменился. Выполните подбор заново."}, status=409)
     quotas = {f"profile:{row['profile_id']}": str(row["seats"]) for row in allocation}
     if old_quotas != quotas and old_quotas != payload.get("expected_quotas"):
@@ -94,8 +95,9 @@ def submission_values(body):
         if type(value) is not int or not 0 < value < 2**63:
             raise ValidationError({name: ["Ожидался положительный целый идентификатор."]})
 
+    known_ids = profile_ids()
     ids = payload["selected_profile_ids"]
-    if not isinstance(ids, list) or any(type(value) is not int or value not in PROFILE_IDS for value in ids):
+    if not isinstance(ids, list) or any(type(value) is not int or value not in known_ids for value in ids):
         raise ValidationError({"selected_profile_ids": ["Переданы неизвестные номера направлений."]})
     if len(set(ids)) != len(ids):
         raise ValidationError({"selected_profile_ids": ["Номера направлений должны быть уникальными."]})

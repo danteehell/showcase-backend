@@ -1,13 +1,6 @@
 from hashlib import sha256
 
-from .profile_catalog import PROFILE_IDS, faculties_with_specialties
-
-
-SPECIALTY_PROFILES = {
-    specialty["quota_id"]: {profile["id"] for profile in specialty["profiles"]}
-    for faculty in faculties_with_specialties()
-    for specialty in faculty["specialties"]
-}
+from .profile_catalog import specialty_profiles
 
 
 def split_seats(seats, profiles, seed):
@@ -30,9 +23,11 @@ def quota_counts(quotas):
 
 def allocation_state(application_id, quotas):
     counts, errors = quota_counts(quotas)
-    direct = {profile: counts[f"profile:{profile}"] for profile in PROFILE_IDS if f"profile:{profile}" in counts}
+    groups = specialty_profiles()
+    ids = frozenset().union(*groups.values())
+    direct = {profile: counts[f"profile:{profile}"] for profile in ids if f"profile:{profile}" in counts}
     totals = direct.copy()
-    available = PROFILE_IDS - direct.keys()
+    available = ids - direct.keys()
 
     def allocate(key, eligible):
         if eligible:
@@ -40,7 +35,7 @@ def allocation_state(application_id, quotas):
         else:
             errors[key] = "Нет профилей, которым можно выделить эти места."
 
-    for key, profiles in SPECIALTY_PROFILES.items():
+    for key, profiles in groups.items():
         if key in counts:
             allocate(key, profiles - direct.keys())
             available -= profiles

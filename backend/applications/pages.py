@@ -5,7 +5,7 @@ from django.views.decorators.http import require_GET
 from .approval_models import Approval, ApprovalDecision
 from .author_access import has_access
 from .forms import ApplicationFieldsForm
-from .intake import PartnerForm, QUOTA_ROWS, SECTIONS
+from .intake import PartnerForm, quota_catalog, SECTIONS
 from .profile_catalog import faculties_with_specialties
 
 
@@ -120,7 +120,7 @@ def application_page(request, approval_id=None):
         "form": application_form(),
         **{f"{name}_form": intake_form(name, form) for name, form in SECTIONS.items()},
         "partner_form": intake_form("partner", PartnerForm, prefix="partner-__index__"),
-        "legacy_quota_rows": [row for row in QUOTA_ROWS if row["id"] != "any"],
+        "legacy_quota_rows": [row for row in quota_catalog() if row["id"] != "any"],
         "faculties": picker_faculties(),
         "owned": Approval.objects.filter(application__applicant=request.user) if request.user.is_authenticated and not approval else [],
         "revision": approval,

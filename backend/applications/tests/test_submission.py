@@ -4,8 +4,7 @@ from uuid import uuid4
 from django.test import Client, TestCase
 
 from showcase.models import ProjectApplication
-from applications.profile_catalog import PROFILE_IDS
-from applications.seat_allocation import SPECIALTY_PROFILES
+from applications.profile_catalog import profile_ids, specialty_profiles
 
 from .test_draft import editor_payload, editor_reply, model_reply, valid_fields
 
@@ -198,8 +197,8 @@ class SubmissionTests(TestCase):
         ProjectApplication.objects.create(pk=1, session_key=self.client.session.session_key)
         self.review(self.fields)
         specialty = "specialty:ФИТ:09.03.03"
-        profile, *others = sorted(SPECIALTY_PROFILES[specialty])
-        outside_profile = min(PROFILE_IDS - set(others) - {profile})
+        profile, *others = sorted(specialty_profiles()[specialty])
+        outside_profile = min(profile_ids() - set(others) - {profile})
         details = valid_details()
         details["team"]["seats"] = "23"
         details["quotas"] = {"any": "10", specialty: "3", f"profile:{profile}": "10"}
@@ -224,7 +223,7 @@ class SubmissionTests(TestCase):
         self.assertEqual(seats[str(profile)], 10)
         self.assertEqual(sorted(seats[str(other)] for other in others), [1, 2])
         self.assertEqual(sum(seats.values()), 23)
-        outside = set(map(int, seats)) - SPECIALTY_PROFILES[specialty]
+        outside = set(map(int, seats)) - specialty_profiles()[specialty]
         self.assertEqual(len(outside), 10)
         self.assertTrue(all(seats[str(key)] == 1 for key in outside))
 
