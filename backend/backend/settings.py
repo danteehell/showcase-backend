@@ -199,6 +199,11 @@ SIDEBAR_CUSTOM_CSS = """
     overflow: hidden;
 }
 
+#nav-sidebar:not(.rail) #nav-sidebar-inner > [class~="group/navigation-header"] > .justify-center {
+    justify-content: flex-start;
+    padding-inline-start: 0;
+}
+
 #nav-sidebar-inner {
     height: 100%;
     min-height: 0;
