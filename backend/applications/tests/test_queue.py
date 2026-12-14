@@ -37,3 +37,21 @@ class QueueTests(TestCase):
             if user != self.head:
                 self.assertIn(self.client.post(self.url).status_code, (403, 404))
         self.assertFalse(ApprovalDecision.objects.exists())
+
+    def open_cpd(self):
+        self.case.stage = "cpd"
+        self.case.save()
+        self.client.force_login(self.cpd)
+        return self.client.get(self.url).context["marker"]
+
+    def test_manual_contact(self):
+        self.version.details = {"applicant": {"email": self.head.email}}
+        self.version.save()
+        data = {"operation": "contacts", "marker": self.open_cpd()}
+        self.assertFalse(self.version.contacts.exists())
+        self.assertEqual(self.client.post(self.url, data).status_code, 302)
+        self.assertIsNone(self.version.contacts.last().applicant)
+        self.client.post(self.url, {**data, "applicant": self.head.pk})
+        match = self.version.contacts.last()
+        self.assertEqual((match.actor, match.applicant), (self.cpd, self.head))
+        self.assertIsNone(Application.objects.get().owner)

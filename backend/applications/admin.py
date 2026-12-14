@@ -2,7 +2,12 @@ from django.contrib import admin
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
-from django.http import HttpResponseNotAllowed
+from django.db import transaction
+from django.http import HttpResponse
+from django.shortcuts import redirect
+
+from .matching import ContactForm
+from .approval import Stage, last_decision_id
 
 from .forms import ApplicationFieldsForm
 from .intake import SECTIONS
@@ -39,13 +44,29 @@ class ApprovalAdmin(ModelAdmin):
     def has_change_permission(self, request, obj=None):
         return False
 
+    @transaction.atomic
     def change_view(self, request, object_id, form_url="", extra_context=None):
-        approval = get_object_or_404(self.get_queryset(request), pk=object_id)
+        cases = self.get_queryset(request)
+        if request.method == "POST":
+            cases = cases.select_for_update()
+        approval = get_object_or_404(cases, pk=object_id)
         if request.method == "POST" and not can_decide(request.user, approval):
             raise PermissionDenied
-        if request.method == "POST":
-            return HttpResponseNotAllowed(["GET"])
-        versions = list(approval.versions.prefetch_related("decisions"))
+        versions = list(approval.versions.prefetch_related("decisions", "contacts"))
+        marker = f"{approval.stage}-{approval.number}-{last_decision_id(approval)}"
+        operation = request.POST.get("operation")
+        forms = {}
+        if can_decide(request.user, approval) and approval.stage == Stage.CPD:
+            forms["contacts"] = ("Сохранить сопоставление людей", ContactForm)
+        if request.method == "POST" and (request.POST.get("marker") != marker or operation not in forms):
+            return HttpResponse("Обновите карточку заявки.", status=409)
+        panels = []
+        for key, (label, form_class) in forms.items():
+            form = form_class(versions[0], request.POST if operation == key else None)
+            if form.is_bound and form.is_valid():
+                form.save(request.user)
+                return redirect(request.path)
+            panels.append((key, label, form))
         for version in versions:
             version.rows = snapshot_rows(version)
         context = {
@@ -53,7 +74,7 @@ class ApprovalAdmin(ModelAdmin):
             "title": f"Заявка №{approval.application_id} · {approval.get_stage_display()}",
             "opts": self.model._meta,
             "approval": approval,
-            "versions": versions,
+            "versions": versions, "panels": panels, "marker": marker,
         }
         return TemplateResponse(request, "applications/approval.html", context)
 

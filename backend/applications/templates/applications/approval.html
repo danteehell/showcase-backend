@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% block extrahead %}{{ block.super }}{% for key, label, form in panels %}{{ form.media }}{% endfor %}{% endblock %}
 {% block content %}
 <div class="flex flex-col gap-6">
     <a class="text-primary-600" href="{% url 'admin:applications_approval_changelist' %}">← Входящие заявки</a>
@@ -23,7 +24,19 @@
             {{ decision.reason|linebreaks }}
             {% for key, change in decision.changes.items %}<p>{{ key }} · {{ change.before }} → {{ change.after }}</p>{% endfor %}
         {% endfor %}
+        {% for match in version.contacts.all %}
+        <p>{{ match.actor }} · {{ match.created_at }} · Заявитель — {{ match.applicant|default:"без аккаунта" }} · Кандидат — {{ match.leader|default:"без аккаунта" }}</p>
+        {% endfor %}
     </details>
+    {% endfor %}
+    {% for key, label, form in panels %}
+    <form method="post" class="flex flex-col gap-4">
+        {% csrf_token %}
+        <input type="hidden" name="marker" value="{{ marker }}">
+        <input type="hidden" name="operation" value="{{ key }}">
+        {{ form.as_div }}
+        <button class="bg-primary-600 text-white rounded-default px-3 py-2 self-start">{{ label }}</button>
+    </form>
     {% endfor %}
 </div>
 {% endblock %}

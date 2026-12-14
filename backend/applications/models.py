@@ -94,3 +94,11 @@ class Application(models.Model):
             "fields": self.fields,
             "details": self.details,
         }
+
+
+class ContactMatch(models.Model):
+    version = models.ForeignKey(ApplicationVersion, on_delete=models.PROTECT, related_name="contacts")
+    actor = models.ForeignKey("users.User", on_delete=models.PROTECT, related_name="+")
+    applicant = models.ForeignKey("users.User", null=True, on_delete=models.PROTECT, related_name="+")
+    leader = models.ForeignKey("users.User", null=True, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
