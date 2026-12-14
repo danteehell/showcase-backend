@@ -38,12 +38,12 @@ def get_project_queryset():
             "theme",
             "campus",
             "difficulty",
-            "partner",
             "curator",
         )
         .prefetch_related(
             "specialties",
             "courses",
+            "organizations__partner",
             "list_items",
         )
         .order_by("-created_at", "-pk")
@@ -355,8 +355,8 @@ class ProjectListAPI(views.APIView):
                 | Q(expected_result__icontains=search)
                 | Q(type__name__icontains=search)
                 | Q(theme__name__icontains=search)
-                | Q(partner__name__icontains=search)
-            )
+                | Q(organizations__partner__name__icontains=search)
+            ).distinct()
 
         filter_fields = {
             "type": "type_id",
@@ -364,7 +364,7 @@ class ProjectListAPI(views.APIView):
             "specialty": "specialties__id",
             "course": "courses__id",
             "difficulty": "difficulty_id",
-            "partner": "partner_id",
+            "partner": "organizations__partner_id",
             "campus": "campus_id",
         }
 
@@ -377,7 +377,7 @@ class ProjectListAPI(views.APIView):
                         **{f"{field}__in": values}
                     )
 
-                    if parameter in {"specialty", "course"}:
+                    if parameter in {"specialty", "course", "partner"}:
                         projects = projects.distinct()
 
         except ValueError as exc:
@@ -582,10 +582,10 @@ class ProjectEnrollmentAPI(views.APIView):
                 "project__theme",
                 "project__campus",
                 "project__difficulty",
-                "project__partner",
                 "project__curator",
             )
             .prefetch_related(
+                "project__organizations__partner",
                 "project__specialties",
                 "project__courses",
                 "project__list_items",

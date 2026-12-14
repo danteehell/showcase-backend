@@ -2,7 +2,8 @@ from rest_framework import serializers
 
 from users.models import Partner, Specialty, User
 
-from projects.models import Project
+from django.db import transaction
+from projects.models import Project, ProjectPartner
 from .models import (
     FilterCategory,
     FilterOption,
@@ -212,6 +213,20 @@ class ProjectSerializer(serializers.ModelSerializer):
         allow_null=True,
         write_only=True,
     )
+
+    @transaction.atomic
+    def save(self, **kwargs):
+        supplied = "partner" in self.validated_data
+        partner = self.validated_data.pop("partner", None)
+        project = super().save(**kwargs)
+        if supplied:
+            links = project.organizations.filter(role=ProjectPartner.Role.PARTNER)
+            current = links.first()
+            if current and current.partner != partner:
+                current.delete()
+            if partner:
+                links.get_or_create(partner=partner, role=ProjectPartner.Role.PARTNER)
+        return project
 
     partner = serializers.CharField(
         source="partner.name",

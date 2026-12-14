@@ -17,7 +17,7 @@ from users.admin_permissions import (
     is_curator_user,
 )
 
-from projects.models import Project
+from projects.models import Project, ProjectPartner
 from .models import (
     FilterCategory,
     FilterOption,
@@ -498,8 +498,18 @@ class ProjectApplicationAdmin(AdminOnlyMixin, ModelAdmin):
         super().delete_queryset(request, queryset)
 
 
+class ProjectPartnerInline(TabularInline):
+    model = ProjectPartner
+    extra = 0
+    autocomplete_fields = ("partner",)
+
+
 @admin.register(Project)
 class ProjectAdmin(ModelAdmin):
+    @admin.display(description="Организации")
+    def organizations_display(self, obj):
+        return ", ".join(str(link.partner) for link in obj.organizations.all())
+
     def save_model(self, request, obj, form, change):
         if not change:
             obj.is_published = True
@@ -511,7 +521,7 @@ class ProjectAdmin(ModelAdmin):
         "id",
         "title",
         "type",
-        "partner",
+        "organizations_display",
         "curator",
         "display_specialties",
         "enrollment_count",
@@ -534,7 +544,7 @@ class ProjectAdmin(ModelAdmin):
         ("theme", AutocompleteSelectFilter),
         "campus",
         "difficulty",
-        ("partner", AutocompleteSelectFilter),
+        "organizations__partner",
         ("curator", AutocompleteSelectFilter),
         ("specialties", AutocompleteSelectMultipleFilter),
     )
@@ -549,7 +559,7 @@ class ProjectAdmin(ModelAdmin):
         "expected_result",
         "type__name",
         "theme__name",
-        "partner__name",
+        "organizations__partner__name",
         "curator__email",
         "curator__first_name",
         "curator__last_name",
@@ -562,7 +572,6 @@ class ProjectAdmin(ModelAdmin):
         "campus",
         "courses",
         "difficulty",
-        "partner",
         "curator",
     )
 
@@ -575,11 +584,11 @@ class ProjectAdmin(ModelAdmin):
         "theme",
         "campus",
         "difficulty",
-        "partner",
         "curator",
     )
 
     inlines = (
+        ProjectPartnerInline,
         ProjectListItemInline,
         ProjectEnrollmentInline,
     )
@@ -644,7 +653,6 @@ class ProjectAdmin(ModelAdmin):
             {
                 "classes": ("collapse",),
                 "fields": (
-                    "partner",
                     "curator",
                     "preliminary_budget",
                     "support_kinds",
@@ -727,12 +735,12 @@ class ProjectAdmin(ModelAdmin):
                 "theme",
                 "campus",
                 "difficulty",
-                "partner",
                 "curator",
             )
             .prefetch_related(
                 "specialties",
                 "courses",
+                "organizations__partner",
                 "list_items",
                 Prefetch(
                     "enrollments",

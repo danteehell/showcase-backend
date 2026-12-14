@@ -149,13 +149,11 @@ class Project(models.Model):
         limit_choices_to={"category__name": "Сложность"},
         verbose_name="Сложность",
     )
-    partner = models.ForeignKey(
-        Partner,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        verbose_name="Партнёр",
-    )
+    @property
+    def partner(self):
+        return next((link.partner for link in self.organizations.all()
+                     if link.role == ProjectPartner.Role.PARTNER), None)
+
     curator = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -241,3 +239,21 @@ class Project(models.Model):
             is_active=True,
             spots_remaining__gt=0,
         ).count()
+
+
+class ProjectPartner(models.Model):
+    class Role(models.TextChoices):
+        PARTNER = "partner", "Партнёр"
+        CUSTOMER = "customer", "Заказчик"
+
+    project = models.ForeignKey(Project, related_name="organizations", on_delete=models.CASCADE)
+    partner = models.ForeignKey(Partner, on_delete=models.PROTECT, verbose_name="Организация")
+    role = models.CharField(max_length=12, choices=Role, verbose_name="Роль")
+
+    class Meta:
+        ordering = ["pk"]
+        verbose_name = "Организация проекта"
+        verbose_name_plural = "Организации проекта"
+        constraints = [
+            models.UniqueConstraint(fields=["project", "partner", "role"], name="unique_project_partner_role")
+        ]

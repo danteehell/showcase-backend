@@ -65,3 +65,14 @@ class ProjectIntegrationBaselineTests(APITestCase):
             self.assertEqual(project.preliminary_budget, amount)
             self.assertEqual(project.support_kinds, ["classes", "software"])
             self.assertEqual(project.support_details, "Details")
+
+    def test_organizations(self):
+        from users.models import Partner
+
+        project = Project.objects.create(title="Team")
+        for index, role in enumerate(["partner", "partner", "customer"]):
+            partner = Partner.objects.create(name=str(index))
+            project.organizations.get_or_create(partner=partner, role=role)
+            project.organizations.get_or_create(partner=partner, role=role)
+        self.assertEqual(project.organizations.count(), 3)
+        self.assertEqual(project.partner.name, "0")
