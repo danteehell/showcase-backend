@@ -99,3 +99,26 @@ class QueueTests(TestCase):
         self.assertEqual(sum(self.case.agreed["profile_seats"].values()), 5)
         self.version.refresh_from_db()
         self.assertEqual(self.version.details["quotas"]["any"], "10")
+
+    def decision(self, user, action, **kwargs):
+        self.client.force_login(user)
+        marker = self.client.get(self.url).context["marker"]
+        response = self.client.post(self.url, {"marker": marker, "operation": "decision",
+                                               "action": action, **kwargs})
+        self.case.refresh_from_db()
+        return response
+
+    def test_head(self):
+        self.assertEqual(self.decision(self.head, "approve").status_code, 302)
+        self.assertEqual(self.case.stage, "rectorate")
+        self.assertEqual(self.client.post(self.url, {"marker": "department-1-0-0-0"}).status_code, 403)
+
+    def test_head_return(self):
+        self.assertContains(self.decision(self.head, "return"), "Укажите причину")
+        self.decision(self.head, "return", reason="Уточнить")
+        self.assertEqual(self.case.stage, "cpd")
+
+    def test_head_reject(self):
+        self.assertContains(self.decision(self.head, "reject", reason="Причина"), "Подтвердите отказ")
+        self.decision(self.head, "reject", reason="Причина", confirm="on")
+        self.assertEqual(self.case.stage, "rejected")

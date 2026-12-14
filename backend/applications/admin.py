@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied, ValidationError
 from .review_plan import PlanForm
+from .decision_forms import DecisionForm
 from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
 from django.db import transaction
@@ -64,6 +65,8 @@ class ApprovalAdmin(ModelAdmin):
             forms["contacts"] = ("Сохранить сопоставление людей", ContactForm)
             if versions[0].details.get("partners"):
                 forms["organizations"] = ("Подтвердить организации", OrganizationForm)
+        if can_decide(request.user, approval) and approval.stage == Stage.DEPARTMENT:
+            forms["decision"] = ("Записать решение", DecisionForm)
         if request.method == "POST" and (request.POST.get("marker") != marker or operation not in forms):
             return HttpResponse("Обновите карточку заявки.", status=409)
         panels = []
