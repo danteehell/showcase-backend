@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.core.validators import MinValueValidator, MaxValueValidator
 
 from users.models import Specialty, Partner
 
@@ -106,12 +107,16 @@ class Project(models.Model):
         verbose_name="Профиль в Telegram",
     )
     preliminary_budget = models.DecimalField(
-        max_digits=12,
+        max_digits=15,
+        validators=[MinValueValidator(0), MaxValueValidator(10**12)],
         decimal_places=2,
         null=True,
         blank=True,
         verbose_name="Предварительный бюджет (руб.)",
     )
+
+    support_kinds = models.JSONField(default=list, blank=True, verbose_name="Виды поддержки")
+    support_details = models.TextField(blank=True, max_length=3000, verbose_name="Пояснение к поддержке")
 
     campus = models.ForeignKey(
         "showcase.FilterOption",

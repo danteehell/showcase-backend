@@ -22,7 +22,11 @@ class ProjectIntegrationBaselineTests(APITestCase):
         for field in ("created_at", "updated_at"):
             self.assertTrue(card.pop(field))
         fixture = Path(__file__).with_name("tests_data") / "project_list.json"
-        self.assertEqual(payload, json.loads(fixture.read_text(encoding="utf-8")))
+        expected = json.loads(fixture.read_text(encoding="utf-8"))
+        for key in ("first_name", "workplace", "phone", "contact_email", "mag_profile",
+                    "telegram_profile", "preliminary_budget"):
+            expected["data"][0].pop(key)
+        self.assertEqual(payload, expected)
 
         self.client.force_authenticate(student)
         url = "/api/v1/showcase/projects/enroll/"
@@ -50,3 +54,14 @@ class ProjectIntegrationBaselineTests(APITestCase):
         self.client.force_authenticate(User.objects.create_user(email="guest@example.test"))
         response = self.client.post(root + "projects/enroll/", {"project_id": draft.pk})
         self.assertEqual(response.status_code, 404)
+
+    def test_private_support(self):
+        for amount in (0, 10**12):
+            project = Project.objects.create(
+                title="Budget", preliminary_budget=amount,
+                support_kinds=["classes", "software"], support_details="Details",
+            )
+            project.refresh_from_db()
+            self.assertEqual(project.preliminary_budget, amount)
+            self.assertEqual(project.support_kinds, ["classes", "software"])
+            self.assertEqual(project.support_details, "Details")

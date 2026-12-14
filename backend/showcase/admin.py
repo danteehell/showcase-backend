@@ -646,6 +646,9 @@ class ProjectAdmin(ModelAdmin):
                 "fields": (
                     "partner",
                     "curator",
+                    "preliminary_budget",
+                    "support_kinds",
+                    "support_details",
                 ),
             },
         ),
