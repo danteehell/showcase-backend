@@ -1,4 +1,5 @@
 """Project writes shared by intake and review."""
+from .catalog import directory
 from .models import Project
 
 
@@ -9,6 +10,8 @@ def save_intake(project_id, fields, details):
     budget = str(parameters.get("budget", "")).strip()
     support = details.get("support", {})
     description.update(
+        type=directory("type").get(parameters.get("type")),
+        theme=directory("theme").get(parameters.get("theme")),
         preliminary_budget=int(budget) if budget.isdecimal() and int(budget) <= 10**12 else None,
         duration=Project.Duration.ONE_SEMESTER if parameters.get("duration") == "semester" else "",
         support_kinds=support.get("kinds", []),

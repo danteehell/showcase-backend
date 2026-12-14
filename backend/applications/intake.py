@@ -43,17 +43,19 @@ class ApplicantForm(forms.Form):
     consent = forms.BooleanField(label="Даю согласие на обработку персональных данных")
 
 
+def type_choices():
+    from projects.catalog import options
+    return choices(*options("type").items())
+
+
+def theme_choices():
+    from projects.catalog import options
+    return choices(*options("theme").items())
+
+
 class ProjectForm(forms.Form):
-    type = IntakeChoiceField(label="Тип проекта", choices=choices(
-        ("scientific", "Научный"), ("industrial", "Индустриальный"),
-        ("initiative", "Инициативный"), ("strategic", "Стратегический"),
-    ))
-    theme = IntakeChoiceField(label="Тематика проекта", choices=choices(
-        ("it", "IT"), ("design", "Дизайн"), ("multimedia", "Мультимедиа"),
-        ("social", "Соцтех"), ("strategy", "Стратегические проекты"),
-        ("technology", "Технология"), ("transport", "Транспорт"),
-        ("urban", "Урбанистика"), ("chem", "Химбиотех"),
-    ))
+    type = IntakeChoiceField(label="Тип проекта", choices=type_choices)
+    theme = IntakeChoiceField(label="Тематика проекта", choices=theme_choices)
     duration = IntakeChoiceField(label="Срок реализации проекта", choices=choices(("semester", "1 семестр")))
     budget = forms.IntegerField(
         label="Предварительный бюджет проекта, руб.", min_value=0, max_value=10**12,

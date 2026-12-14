@@ -101,3 +101,11 @@ ALLOCATION_IDS = {
     for specialty in faculty["specialties"]
     for key in [specialty["quota_id"], *(profile["quota_id"] for profile in specialty["profiles"])]
 }
+
+
+def specialty_map():
+    """Many faculty-specific profiles can share one administrative code."""
+    from users.models import Specialty
+
+    by_code = Specialty.objects.in_bulk({row["code"] for row in PROFILES}, field_name="code")
+    return {row["id"]: by_code.get(row["code"]) for row in PROFILES}

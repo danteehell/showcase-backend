@@ -19,6 +19,7 @@ TRACKED_APPS = {"projects", "showcase", "users", "tasks"}
 def should_track(sender, raw=False):
     return (
         not raw
+        and sender._meta.apps is AuditEntry._meta.apps
         and not is_audit_suspended()
         and sender._meta.app_label in TRACKED_APPS
         and sender is not AuditEntry
