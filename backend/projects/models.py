@@ -199,6 +199,16 @@ class Project(models.Model):
     def __str__(self):
         return self.title
 
+    def save(self, *args, **kwargs):
+        fields = kwargs.get("update_fields")
+        if fields is None or "support_kinds" in fields:
+            if self._state.adding and self.internship and "internships" not in self.support_kinds:
+                self.support_kinds = [*self.support_kinds, "internships"]
+            self.internship = "internships" in self.support_kinds
+            if fields is not None:
+                kwargs["update_fields"] = {*fields, "internship"}
+        super().save(*args, **kwargs)
+
     def clean(self):
         super().clean()
 

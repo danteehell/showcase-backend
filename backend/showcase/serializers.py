@@ -216,6 +216,12 @@ class ProjectSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def save(self, **kwargs):
+        if "internship" in self.validated_data:
+            kinds = self.instance.support_kinds if self.instance else []
+            updated = [kind for kind in kinds if kind != "internships"]
+            if self.validated_data["internship"]:
+                updated.append("internships")
+            kwargs["support_kinds"] = updated
         supplied = "partner" in self.validated_data
         partner = self.validated_data.pop("partner", None)
         project = super().save(**kwargs)

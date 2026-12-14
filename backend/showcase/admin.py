@@ -148,7 +148,7 @@ class ProjectListItemInline(TabularInline):
 
 
 class ProjectEnrollmentInline(TabularInline):
-    after_section = "project-team"
+    after_section = "project-end"
     model = ProjectEnrollment
     extra = 0
     can_delete = False
@@ -549,10 +549,7 @@ class ProjectAdmin(ModelAdmin):
     )
 
     list_display_links = ("title",)
-    list_editable = (
-        "internship",
-        "is_active",
-    )
+    list_editable = ("is_active",)
 
     list_filter = (
         "is_active",
@@ -615,7 +612,7 @@ class ProjectAdmin(ModelAdmin):
         "updated_at",
         "enrollment_summary",
         "applicant_details",
-        "seat_plan",
+        "support_display",
     )
 
     save_on_top = True
@@ -640,18 +637,25 @@ class ProjectAdmin(ModelAdmin):
             (label, value) for label, value in contacts if value
         )) or "Данные заявителя отсутствуют"
 
-    @admin.display(description="Согласованный план")
-    def seat_plan(self, obj):
-        approval = getattr(getattr(obj, "application", None), "approval", None)
-        if not approval or not approval.agreed:
-            return "План не указан"
-        from applications.review_plan import quota_labels
+    @admin.display(description="Виды поддержки")
+    def support_display(self, obj):
+        return support_field().widget.render(
+            "support_kinds", obj.support_kinds, attrs={"disabled": True, "id": "id_support_kinds"}
+        )
 
-        labels = dict(quota_labels())
-        quotas = approval.agreed.get("quotas", {})
-        rows = [("Всего участников", approval.agreed.get("seats", "—"))]
-        rows.extend((labels.get(key, key), count) for key, count in quotas.items())
-        return format_html_join("", "<p>{} · {}</p>", rows)
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        request.project_preview = request.method == "GET" and request.GET.get("edit") != "1"
+        params = request.GET.copy()
+        params.pop("edit", None)
+        view_url = request.path + ("?" + params.urlencode() if params else "")
+        params["edit"] = "1"
+        context = {
+            **(extra_context or {}),
+            "project_preview": request.project_preview,
+            "edit_url": request.path + "?" + params.urlencode(),
+            "view_url": view_url,
+        }
+        return super().change_view(request, object_id, form_url, context)
 
     def has_module_permission(self, request):
         return (
@@ -672,16 +676,9 @@ class ProjectAdmin(ModelAdmin):
         return False
 
     def has_change_permission(self, request, obj=None):
-        if is_admin_user(request):
-            return True
-
-        if is_curator_user(request):
-            return (
-                obj is None
-                or obj.curator_id == request.user.pk
-            )
-
-        return False
+        if obj is not None and getattr(request, "project_preview", False):
+            return False
+        return self.has_view_permission(request, obj)
 
     def has_add_permission(self, request):
         return is_admin_user(request)
@@ -747,22 +744,22 @@ class ProjectAdmin(ModelAdmin):
             description.append("preliminary_budget")
         sections.append(("Информация о проекте", {"fields": description, "classes": ("project-info",)}))
         if manager:
+            support = "support_display" if getattr(request, "project_preview", False) else "support_kinds"
             sections.extend([
                 ("Руководитель проекта", {"fields": ("curator",)}),
-                ("Нефинансовая поддержка проекта", {"fields": ("support_kinds", "support_details")}),
+                ("Нефинансовая поддержка проекта", {"fields": (support, "support_details")}),
             ])
 
         sections.extend([
             ("Проектная команда", {
-                "fields": ("specialties", "seat_plan", "spots_remaining", "enrollment_summary"),
-                "classes": ("project-team",),
+                "fields": ("specialties", "spots_remaining", "enrollment_summary"),
             }),
             ("Параметры витрины", {
                 "fields": ("short_description", "difficulty", "courses", "campus",
-                           "location_address", ("internship", "is_active")),
+                           "location_address", "is_active"),
                 "classes": ("project-showcase",),
             }),
-            ("Системная информация", {"fields": ("created_at", "updated_at")}),
+            ("Системная информация", {"fields": ("created_at", "updated_at"), "classes": ("project-end",)}),
         ])
         return sections
 

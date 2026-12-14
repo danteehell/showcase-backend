@@ -1,5 +1,19 @@
 {% extends "admin/change_form.html" %}
 
+{% block form_before %}
+    {% if change %}
+        <div class="flex justify-end mb-4">
+            {% if project_preview %}
+                <a href="{{ edit_url }}" class="bg-primary-600 text-white rounded-default px-4 py-2 font-medium">Редактировать</a>
+            {% else %}
+                <a href="{{ view_url }}" class="text-primary-600 font-medium">Отменить изменения</a>
+            {% endif %}
+        </div>
+    {% endif %}
+{% endblock %}
+
+{% block submit_buttons_bottom %}{% if not project_preview %}{{ block.super }}{% endif %}{% endblock %}
+
 {% block field_sets %}
     {% for fieldset in adminform %}
         {% include "admin/includes/fieldset.html" %}

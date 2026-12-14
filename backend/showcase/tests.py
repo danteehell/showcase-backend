@@ -76,3 +76,26 @@ class ProjectIntegrationBaselineTests(APITestCase):
             project.organizations.get_or_create(partner=partner, role=role)
         self.assertEqual(project.organizations.count(), 3)
         self.assertEqual(project.partner.name, "0")
+
+    def test_project_preview_and_internship_filter(self):
+        from django.urls import reverse
+
+        project = Project.objects.create(title="Практика", is_published=True, support_kinds=["internships"])
+        user = User.objects.create_user(email="review@example.test", role="admin")
+        self.client.force_login(user)
+        url = reverse("admin:projects_project_change", args=[project.pk])
+        preview = self.client.get(url)
+        self.assertContains(preview, "Редактировать")
+        self.assertNotContains(preview, 'name="title"')
+        self.assertNotContains(preview, "Согласованный план")
+        self.assertNotContains(preview, 'name="_save"')
+        edit = self.client.get(url, {"edit": "1"})
+        self.assertContains(edit, 'name="title"')
+        self.assertContains(edit, 'name="support_kinds"', count=8)
+        self.assertNotContains(edit, 'name="internship"')
+        self.client.logout()
+        listing = "/api/v1/showcase/projects/?internship=true"
+        self.assertTrue(self.client.get(listing).json()["data"][0]["internship"])
+        project.support_kinds = ["software"]
+        project.save(update_fields=["support_kinds"])
+        self.assertEqual(self.client.get(listing).json()["data"], [])

@@ -119,17 +119,17 @@ class GroupAdmin(NoActionsAdminMixin, ModelAdmin):
 
 @admin.register(Partner)
 class PartnerModelAdmin(NoActionsAdminMixin, ModelAdmin):
+    exclude = ("internship",)
     list_display = (
         "name",
         "short_name",
         "email",
         "phone",
-        "internship",
         "is_curator_contact",
     )
     list_display_links = ("name",)
-    list_editable = ("internship", "is_curator_contact")
-    list_filter = ("internship", "is_curator_contact")
+    list_editable = ("is_curator_contact",)
+    list_filter = ("is_curator_contact",)
     search_fields = (
         "name",
         "short_name",
