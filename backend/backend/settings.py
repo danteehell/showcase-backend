@@ -324,6 +324,7 @@ UNFOLD = {
     "BORDER_RADIUS": "14px",
     "DASHBOARD_CALLBACK": "showcase.admin.dashboard_callback",
     "STYLES": [unfold_custom_styles],
+    "SCRIPTS": [lambda request: static("js/list-search.js")],
 
     "SIDEBAR": {
         "show_search": True,
