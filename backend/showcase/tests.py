@@ -1,1 +1,41 @@
-# Create your tests here.
+import json
+from pathlib import Path
+
+from rest_framework.test import APITestCase
+
+from tasks.models import Task
+from users.models import User
+
+from .models import Project, ProjectEnrollment
+
+
+class ProjectIntegrationBaselineTests(APITestCase):
+    def test_existing_project_task_and_student_enrollment(self):
+        project = Project.objects.create(pk=7101, title="Контрольный проект", spots_remaining=3)
+        task = Task.objects.create(pk=7102, project=project, title="Контрольная задача")
+        student = User.objects.create_user(pk=7103, email="student@example.test")
+        listing = self.client.get("/api/v1/showcase/projects/")
+        self.assertEqual(listing.status_code, 200)
+        payload = listing.json()
+        card, = payload["data"]
+        for field in ("created_at", "updated_at"):
+            self.assertTrue(card.pop(field))
+        fixture = Path(__file__).with_name("tests_data") / "project_list.json"
+        self.assertEqual(payload, json.loads(fixture.read_text(encoding="utf-8")))
+
+        self.client.force_authenticate(student)
+        url = "/api/v1/showcase/projects/enroll/"
+        response = self.client.post(url, {"project_id": project.pk}, format="json")
+        self.assertEqual(response.status_code, 201, response.content)
+        enrollment = ProjectEnrollment.objects.get(pk=response.json()["enrollment_id"])
+        self.assertEqual((enrollment.project_id, enrollment.student_id), (7101, 7103))
+        self.assertEqual(response.json()["project_id"], 7101)
+        self.assertEqual(self.client.post(url, {"project_id": project.pk}, format="json").status_code, 409)
+        enrolled = self.client.get(url)
+        self.assertEqual(enrolled.status_code, 200)
+        enrolled_card = enrolled.json()
+        for field in ("created_at", "updated_at"):
+            self.assertTrue(enrolled_card.pop(field))
+        self.assertEqual(enrolled_card, {**card, "spots_remaining": 2})
+        task.refresh_from_db()
+        self.assertEqual((task.pk, task.project_id), (7102, 7101))

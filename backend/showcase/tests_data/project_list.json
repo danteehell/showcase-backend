@@ -1,0 +1,13 @@
+{
+  "data": [{
+    "id": 7101, "title": "Контрольный проект", "short_description": null,
+    "relevance": "", "problem": "", "goal": "", "tasks": "", "expected_result": "",
+    "type": null, "theme": null, "specialties": [], "campus": null,
+    "location_address": null, "courses": [], "difficulty": null, "partner": null,
+    "curator": null, "internship": false, "spots_remaining": 3, "duration": "",
+    "first_name": "", "workplace": "", "contact_email": "", "phone": "",
+    "mag_profile": "", "telegram_profile": "", "preliminary_budget": null,
+    "is_active": true, "technologies": []
+  }],
+  "totalProjects": 1, "availableProjects": 1, "totalPages": 1, "page": 1
+}
