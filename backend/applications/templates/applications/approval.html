@@ -1,6 +1,6 @@
 {% extends "admin/base_site.html" %}
 {% load unfold %}
-{% block extrahead %}{{ block.super }}{% for key, label, form in panels %}{{ form.media }}{% endfor %}{% endblock %}
+{% block extrahead %}{{ block.super }}{{ panel_media }}{% endblock %}
 {% block content %}
 <div class="flex flex-col gap-6">
     <a class="text-primary-600" href="{% url 'admin:applications_approval_changelist' %}">← Входящие заявки</a>
@@ -30,7 +30,7 @@
             {% endfor %}
         {% endfor %}
         {% for match in version.contacts.all %}
-        <p>{{ match.actor }} · {{ match.created_at }} · Заявитель — {{ match.applicant|default:"без аккаунта" }} · Кандидат — {{ match.leader|default:"без аккаунта" }}</p>
+        <p>{{ match.actor }} · {{ match.created_at }} · {% if match.target != "leader" %}Заявитель — {{ match.applicant|default:"без аккаунта" }}{% endif %}{% if match.target == "both" %} · {% endif %}{% if match.target != "applicant" %}Кандидат — {{ match.leader|default:"без аккаунта" }}{% endif %}</p>
         {% endfor %}
         {% for match in version.organizations.all %}
         <p>{{ match.actor }} · {{ match.created_at }} · {{ match.alias }} → {{ match.partner }}</p>
@@ -51,7 +51,7 @@
     {% for key, count in approval.agreed.quotas.items %}<p>{{ key }} — {{ count }}</p>{% endfor %}
     {% endif %}
     {% for key, label, form in panels %}
-    <form method="post" class="flex flex-col gap-4">
+    <form method="post" id="match-{{ key }}" class="flex flex-col gap-4 {% if form.confirmed != None %}border border-base-200 dark:border-base-800 rounded-default p-4{% endif %}">
         {% csrf_token %}
         <input type="hidden" name="marker" value="{{ marker }}">
         <input type="hidden" name="operation" value="{{ key }}">
@@ -62,7 +62,10 @@
         {% else %}
         {{ form.as_div }}
         {% endif %}
-        <button class="bg-primary-600 text-white rounded-default px-3 py-2 self-start">{{ label }}</button>
+        <div class="flex items-center gap-3">
+            <button class="bg-primary-600 text-white rounded-default px-3 py-2">{{ label }}</button>
+            {% if form.confirmed %}<span class="text-subtle">Сопоставление сохранено</span>{% endif %}
+        </div>
     </form>
     {% endfor %}
 </div>

@@ -10,6 +10,7 @@ from users.models import Specialty
 
 from .approval import Action, Stage, decide, initial_parameters, last_decision_id
 from .intake import type_choices, theme_choices
+from .matching import matching_complete
 from .profile_catalog import faculties_with_specialties, specialty_map
 from .seat_allocation import allocation_state
 
@@ -77,7 +78,7 @@ class PlanForm(forms.Form):
 
 
 def confirm_plan(case, version, plan):
-    if not version.contacts.exists() or not version.organizations.exists():
+    if not matching_complete(version):
         raise ValidationError("Подтвердите сопоставления людей и организаций.")
     direction_id, head_id = plan["direction"].split("/")
     direction = Specialty.objects.select_for_update().get(pk=direction_id)

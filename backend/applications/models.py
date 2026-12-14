@@ -6,6 +6,12 @@ from .review_models import ReviewCall
 
 
 class ContactMatch(models.Model):
+    class Target(models.TextChoices):
+        BOTH = "both", "Заявитель и кандидат"
+        APPLICANT = "applicant", "Заявитель"
+        LEADER = "leader", "Кандидат в руководители"
+
+    target = models.CharField(max_length=12, choices=Target, editable=False)
     version = models.ForeignKey(ApplicationVersion, on_delete=models.PROTECT, related_name="contacts")
     actor = models.ForeignKey("users.User", on_delete=models.PROTECT, related_name="+")
     applicant = models.ForeignKey("users.User", null=True, on_delete=models.PROTECT, related_name="+")

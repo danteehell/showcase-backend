@@ -6,11 +6,12 @@ from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
 from django.db import transaction
 from django.http import HttpResponse
+from django.forms import Media
 from django.shortcuts import redirect
 
 from .author_access import send_author_link
 from .approval import can_resend_return_link, claim_link_request
-from .matching import ContactForm, OrganizationForm
+from .matching import matching_panels
 from .approval import Stage, last_decision_id
 
 from .snapshot import snapshot_sections
@@ -72,9 +73,8 @@ class ApprovalAdmin(ModelAdmin):
         forms = {}
         if can_decide(request.user, approval) and approval.stage == Stage.CPD:
             forms["plan"] = ("Согласовать и направить руководителю", PlanForm)
-            forms["contacts"] = ("Сохранить сопоставление людей", ContactForm)
-            if versions[0].details.get("partners"):
-                forms["organizations"] = ("Подтвердить организации", OrganizationForm)
+            for key, factory in matching_panels(versions[0]):
+                forms[key] = ("Сохранить", factory)
         if can_decide(request.user, approval) and approval.stage in (Stage.CPD, Stage.DEPARTMENT, Stage.RECTORATE):
             forms["decision"] = ("Записать решение", DecisionForm)
         if request.method == "POST" and (request.POST.get("marker") != marker or operation not in forms):
@@ -92,6 +92,8 @@ class ApprovalAdmin(ModelAdmin):
                         if approval.stage == Stage.CPD and key == "decision" and form.cleaned_data["action"] == "return":
                             approval.refresh_from_db()
                             transaction.on_commit(lambda: notify_author(request, approval))
+                        if key not in ("decision", "plan"):
+                            return redirect(f"{request.path}#match-{key}")
                         return redirect(request.path)
             panels.append((key, label, form))
         for version in versions:
@@ -101,6 +103,7 @@ class ApprovalAdmin(ModelAdmin):
             "title": f"Заявка №{approval.application.application_number} · {approval.get_stage_display()}",
             "opts": self.model._meta,
             "approval": approval, "resend": resend,
+            "panel_media": sum((form.media for _, _, form in panels), Media()),
             "versions": versions, "panels": panels, "marker": marker,
         }
         return TemplateResponse(request, "applications/approval.html", context)

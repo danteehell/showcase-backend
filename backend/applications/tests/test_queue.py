@@ -70,7 +70,7 @@ class QueueTests(TestCase):
     def test_manual_contact(self):
         self.version.details = {"applicant": {"email": self.head.email}}
         self.version.save()
-        data = {"operation": "contacts", "marker": self.open_cpd()}
+        data = {"operation": "applicant", "applicant": "none", "marker": self.open_cpd()}
         self.assertFalse(self.version.contacts.exists())
         self.assertEqual(self.client.post(self.url, data).status_code, 302)
         self.assertIsNone(self.version.contacts.last().applicant)
@@ -79,6 +79,34 @@ class QueueTests(TestCase):
         match = self.version.contacts.last()
         self.assertEqual((match.actor, match.applicant), (self.cpd, self.head))
         self.assertIsNone(ProjectApplication.objects.get().applicant)
+
+    def test_independent_contact_decisions(self):
+        from applications.matching import matching_complete
+
+        self.head.last_name = "Орлов"
+        self.head.first_name = "Илья"
+        self.head.save()
+        self.version.details = {
+            "leader": {"mode": "candidate"},
+            "partners": [{"company": name, "kind": "partner", "website": "", "contact": "", "phone": ""}
+                         for name in ("Север", "Юг")],
+        }
+        self.version.save()
+        self.open_cpd()
+        page = self.client.get(self.url)
+        self.assertContains(page, "Орлов Илья · Руководитель направления · " + self.head.email)
+        self.assertNotContains(page, f"{self.cpd.email} · {self.cpd.email}")
+        for key, value in [("leader", self.head.pk), ("applicant", "none"), ("org_0", "new"), ("org_1", "new")]:
+            self.assertFalse(matching_complete(self.version))
+            response = self.client.post(self.url, {"operation": key, key: value, "marker": self.open_cpd()})
+            self.assertEqual(response.status_code, 302)
+        self.assertTrue(matching_complete(self.version))
+        self.assertEqual(self.version.contacts.get(target="leader").leader, self.head)
+        self.assertIsNone(self.version.contacts.get(target="applicant").applicant)
+        forms = {key: form for key, _, form in self.client.get(self.url).context["panels"]}
+        self.assertEqual(forms["leader"]["leader"].value(), self.head.pk)
+        self.assertEqual(forms["applicant"]["applicant"].value(), "none")
+        self.assertTrue(all(forms[k].confirmed for k in ("leader", "applicant", "org_0", "org_1")))
 
     def test_organizations(self):
         from users.models import Partner
@@ -89,9 +117,13 @@ class QueueTests(TestCase):
             for role, name in [("partner", "Сбер"), ("customer", "Сбербанк")]
         ]}
         self.version.save()
-        data = {"operation": "organizations", "marker": self.open_cpd(), "org_0": partner.pk, "org_1": partner.pk}
+        data = {"operation": "org_0", "marker": self.open_cpd(), "org_0": partner.pk, "org_1": partner.pk}
         self.assertEqual(self.client.post(self.url, data).status_code, 302)
         self.assertEqual(self.client.post(self.url, data).status_code, 409)
+        self.assertEqual(list(self.version.organizations.values_list("position", flat=True)), [0])
+        self.assertEqual(self.client.post(self.url, {
+            "operation": "org_1", "marker": self.open_cpd(), "org_1": partner.pk,
+        }).status_code, 302)
         self.assertEqual(set(self.version.organizations.values_list("alias", flat=True)), {"Сбер", "Сбербанк"})
         self.assertEqual({self.version.details["partners"][m.position]["kind"] for m in self.version.organizations.all()},
                          {"partner", "customer"})
@@ -103,8 +135,8 @@ class QueueTests(TestCase):
         self.version.details = valid_details()
         self.version.save()
         marker = self.open_cpd()
-        self.client.post(self.url, {"operation": "contacts", "marker": marker})
-        self.client.post(self.url, {"operation": "organizations", "marker": self.open_cpd(), "org_0": "new"})
+        self.client.post(self.url, {"operation": "applicant", "applicant": "none", "marker": marker})
+        self.client.post(self.url, {"operation": "org_0", "marker": self.open_cpd(), "org_0": "new"})
         direction = Specialty.objects.first()
         data = {"marker": self.open_cpd(), "operation": "plan", "type": "initiative", "theme": "it",
                 "duration": "one_semester", "specialties": [direction.pk], "direction": f"{direction.pk}/None",
