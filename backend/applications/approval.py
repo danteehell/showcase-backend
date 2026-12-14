@@ -7,11 +7,9 @@ from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
 from .approval_models import ApplicationVersion, Approval, ApprovalDecision
-from .forms import validated_fields
-from .intake import QUOTA_IDS, ProjectForm, submission_details, whole_rubles
+from .intake import whole_rubles
 from .models import Application
 from .reviews import can_match_profiles
-from .seat_allocation import allocation_state, quota_counts
 
 Stage = Approval.Stage
 Action = ApprovalDecision.Action
@@ -113,18 +111,6 @@ def initial_parameters(version):
     }
 
 
-def validate_parameters(parameters):
-    if parameters is None:
-        raise ValidationError("Подтвердите параметры проекта.")
-    for name in ("type", "theme"):
-        field = ProjectForm.base_fields[name]
-        if not parameters[name] or not field.valid_value(parameters[name]):
-            raise ValidationError("Выберите тип и тематику проекта.")
-    seats = parameters["seats"]
-    if type(seats) is not int or not 1 <= seats <= 2**31 - 1:
-        raise ValidationError("Укажите положительное число мест.")
-
-
 def last_decision_id(approval):
     return ApprovalDecision.objects.filter(
         version__approval=approval, version__number=approval.number,
@@ -133,7 +119,7 @@ def last_decision_id(approval):
 
 @transaction.atomic
 def decide(approval_id, user, expected_stage, expected_version, action, *,
-           expected_decision_id, reason="", department=None, parameters=None, quotas=None, archive_email=""):
+           expected_decision_id, reason="", parameters=None, archive_email=""):
     approval = Approval.objects.select_for_update().select_related("application").get(pk=approval_id)
     if (approval.stage, approval.number) != (expected_stage, expected_version):
         raise StaleApproval("Заявка уже изменилась. Откройте актуальную карточку.")
@@ -156,42 +142,8 @@ def decide(approval_id, user, expected_stage, expected_version, action, *,
         if action == Action.RETURN and previous_stage == Stage.CPD and not approval.author_email:
             raise ValidationError("У архивной заявки отсутствует адрес для связи с автором.")
         if action == Action.APPROVE and previous_stage == Stage.CPD:
-            if department is None or not department.active:
-                raise ValidationError("Выберите действующее профильное подразделение.")
-            validate_parameters(parameters)
-            if version.source_id == approval.application_id:
-                effective = editable_details(version.details)
-                effective["project"].update({key: parameters[key] for key in ("type", "theme")})
-                try:
-                    validated_fields(version.fields)
-                    submission_details(effective)
-                except ValidationError as error:
-                    raise ValidationError("Заявка не соответствует обязательным требованиям формы. Верните её на доработку.") from error
-            previous = initial_parameters(version)
-            changes = {
-                key: {"before": approval.agreed.get(key, old), "after": parameters[key]}
-                for key, old in previous.items() if approval.agreed.get(key, old) != parameters[key]
-            }
-            agreed = {**approval.agreed, **{key: parameters[key] for key in previous}}
-            if quotas is not None:
-                if quotas.keys() - QUOTA_IDS:
-                    raise ValidationError("В распределении мест есть неизвестные направления.")
-                counts, errors = quota_counts(quotas)
-                if errors:
-                    raise ValidationError("Для квот укажите целое неотрицательное число мест.")
-                if sum(counts.values()) != parameters["seats"]:
-                    raise ValidationError("Сумма квот должна равняться числу мест.")
-                allocation = allocation_state(approval.application.allocation_key, counts)
-                if allocation["errors"]:
-                    raise ValidationError("Для одной или нескольких квот нет подходящих профилей.")
-                old_quotas = approval.agreed.get("quotas", version.details.get("quotas", {}))
-                for key in old_quotas.keys() | counts.keys():
-                    before, after = int(old_quotas.get(key, 0)), counts.get(key, 0)
-                    if before != after:
-                        changes[f"quota:{key}"] = {"before": before, "after": after}
-                agreed["quotas"] = counts
-            approval.department = department
-            approval.agreed = agreed
+            from .review_plan import confirm_plan
+            changes = confirm_plan(approval, version, parameters)
         if action == Action.RETURN:
             approval.stage = RETURN_STAGE[previous_stage]
             if approval.stage == Stage.RETURNED:
@@ -200,7 +152,7 @@ def decide(approval_id, user, expected_stage, expected_version, action, *,
             approval.stage = Stage.REJECTED
         else:
             approval.stage = NEXT_STAGE[previous_stage]
-        approval.save(update_fields=("stage", "department", "agreed", "revision_draft"))
+        approval.save(update_fields=("stage", "direction", "head", "agreed", "revision_draft"))
     else:
         raise ValidationError("Действие недоступно на этом этапе.")
 

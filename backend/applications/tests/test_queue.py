@@ -72,3 +72,30 @@ class QueueTests(TestCase):
         self.assertEqual(set(self.version.organizations.values_list("alias", flat=True)), {"Сбер", "Сбербанк"})
         self.assertEqual(set(self.case.application.project.organizations.values_list("role", flat=True)),
                          {"partner", "customer"})
+
+    def test_plan(self):
+        from users.models import Specialty
+        from .test_submission import valid_details
+
+        self.version.details = valid_details()
+        self.version.save()
+        marker = self.open_cpd()
+        self.client.post(self.url, {"operation": "contacts", "marker": marker})
+        self.client.post(self.url, {"operation": "organizations", "marker": self.open_cpd(), "org_0": "new"})
+        direction = Specialty.objects.first()
+        data = {"marker": self.open_cpd(), "operation": "plan", "type": "initiative", "theme": "it",
+                "duration": "one_semester", "specialties": [direction.pk], "direction": f"{direction.pk}/None",
+                "seats": 5, "any": 3, "profile:1": 1}
+        self.assertContains(self.client.post(self.url, data), "Сумма квот")
+        data["any"] = 4
+        self.assertContains(self.client.post(self.url, data), "действующим руководителем")
+        direction.head = self.head
+        direction.save()
+        data["direction"] = f"{direction.pk}/{self.head.pk}"
+        self.assertContains(self.client.post(self.url, {**data, "preview": 1}), "№1 — 1")
+        self.assertEqual(self.client.post(self.url, data).status_code, 302)
+        self.case.refresh_from_db()
+        self.assertEqual((self.case.stage, self.case.head), ("department", self.head))
+        self.assertEqual(sum(self.case.agreed["profile_seats"].values()), 5)
+        self.version.refresh_from_db()
+        self.assertEqual(self.version.details["quotas"]["any"], "10")

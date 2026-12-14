@@ -32,3 +32,11 @@ def set_organizations(project, links):
             item.delete()
     for partner_id, role in sorted(links):
         project.organizations.get_or_create(partner_id=partner_id, role=role)
+
+
+def apply_plan(project, plan):
+    project.type = directory("type")[plan["type"]]
+    project.theme = directory("theme")[plan["theme"]]
+    project.duration = plan["duration"]
+    project.save(update_fields=["type", "theme", "duration", "updated_at"])
+    project.specialties.set(plan["specialties"])

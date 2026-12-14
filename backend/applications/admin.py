@@ -1,5 +1,6 @@
 from django.contrib import admin
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
+from .review_plan import PlanForm
 from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
 from django.db import transaction
@@ -59,6 +60,7 @@ class ApprovalAdmin(ModelAdmin):
         operation = request.POST.get("operation")
         forms = {}
         if can_decide(request.user, approval) and approval.stage == Stage.CPD:
+            forms["plan"] = ("Согласовать и направить руководителю", PlanForm)
             forms["contacts"] = ("Сохранить сопоставление людей", ContactForm)
             if versions[0].details.get("partners"):
                 forms["organizations"] = ("Подтвердить организации", OrganizationForm)
@@ -68,8 +70,13 @@ class ApprovalAdmin(ModelAdmin):
         for key, (label, form_class) in forms.items():
             form = form_class(versions[0], request.POST if operation == key else None)
             if form.is_bound and form.is_valid():
-                form.save(request.user)
-                return redirect(request.path)
+                if key != "plan" or "preview" not in request.POST:
+                    try:
+                        form.save(request.user)
+                    except ValidationError as error:
+                        form.add_error(None, error)
+                    else:
+                        return redirect(request.path)
             panels.append((key, label, form))
         for version in versions:
             version.rows = snapshot_rows(version)
