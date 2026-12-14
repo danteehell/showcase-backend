@@ -283,7 +283,7 @@ class CustomUserAdmin(AdminOnlyMixin, BaseUserAdmin, ModelAdmin):
     @admin.display(description="Проект")
     def enrolled_project(self, obj):
         if obj.role != User.Roles.STUDENT:
-            return "-"
+            return self.get_empty_value_display()
 
         enrollment = next(iter(obj.project_enrollments.all()), None)
 
@@ -374,7 +374,7 @@ class StudentAdmin(RoleProxyAdmin):
         if profile:
             return f"{profile.course} курс"
 
-        return "-"
+        return self.get_empty_value_display()
 
     @admin.display(description="Специальность")
     def display_specialty(self, obj):
@@ -383,7 +383,7 @@ class StudentAdmin(RoleProxyAdmin):
         if profile and profile.specialty:
             return profile.specialty.name
 
-        return "-"
+        return self.get_empty_value_display()
 
 
 @admin.register(CuratorProxy)
@@ -413,7 +413,7 @@ class CuratorAdmin(RoleProxyAdmin):
         if profile and profile.department:
             return profile.department.name
 
-        return "-"
+        return self.get_empty_value_display()
 
 
 @admin.register(AdminProxy)
@@ -455,7 +455,7 @@ class DirectionHeadAdmin(RoleProxyAdmin):
 
         return ", ".join(
             specialty.code for specialty in specialties
-        ) or "-"
+        ) or self.get_empty_value_display()
 
 
 @admin.register(RectorProxy)
@@ -492,7 +492,7 @@ class DeanAdmin(RoleProxyAdmin):
 
         return ", ".join(
             faculty.name for faculty in faculties
-        ) or "-"
+        ) or self.get_empty_value_display()
 
 
 @admin.register(PartnerProxy)
@@ -522,4 +522,4 @@ class PartnerUserAdmin(RoleProxyAdmin):
         return ", ".join(
             representative.partner.name
             for representative in representatives
-        ) or "-"
+        ) or self.get_empty_value_display()

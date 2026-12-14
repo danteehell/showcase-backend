@@ -14,6 +14,7 @@ def health(request):
 
 
 admin_url = os.getenv("ADMIN_URL", "admin/")
+admin.site.empty_value_display = "—"
 
 urlpatterns = [
     path("", application_page, name="application_page"),

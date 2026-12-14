@@ -528,7 +528,7 @@ class ProjectAdmin(ModelAdmin):
 
     @admin.display(description="Организации")
     def organizations_display(self, obj):
-        return ", ".join(str(link.partner) for link in obj.organizations.all())
+        return ", ".join(str(link.partner) for link in obj.organizations.all()) or self.get_empty_value_display()
 
     def save_model(self, request, obj, form, change):
         if not change:
@@ -814,7 +814,7 @@ class ProjectAdmin(ModelAdmin):
         return ", ".join(
             specialty.code
             for specialty in obj.specialties.all()
-        ) or "—"
+        ) or self.get_empty_value_display()
 
     @admin.display(
         description="Записано студентов",
