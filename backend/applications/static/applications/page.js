@@ -56,7 +56,7 @@ async function flushIntake() {
         }
         if (local.details === details) {
             draft.application.details = data.application.details;
-            draft.allocation = data.allocation;
+            draft.quota_errors = data.quota_errors;
             persist({detailsDirty: false});
             intakeStatus.textContent = "Черновик сохранён.";
         }
@@ -150,7 +150,7 @@ function renderEditing(editing, locked) {
 
 function activePlan(fields = editor.read()) {
     const match = draft.profile_match;
-    return match?.allocation && match.seats === Number(form.elements["team-seats"].value)
+    return match?.seats && match.seats === Number(form.elements["team-seats"].value)
         && sameFields(fields, draft.application?.fields) ? match : null;
 }
 
@@ -177,19 +177,16 @@ function render() {
     const editing = unchanged ? draft.editing : null;
     const canMatch = Boolean(ready && editing?.can_proceed);
     const plan = activePlan(currentFields);
-    const legacyMatch = unchanged && draft.profile_match && !draft.profile_match.allocation;
+    const legacyMatch = unchanged && draft.profile_match && !draft.profile_match.seats;
     const quotas = local.detailsDirty ? local.details?.quotas : draft.application?.details?.quotas;
-    const positiveQuotas = Object.entries(quotas ?? {}).filter(([, value]) => Number(value) > 0);
-    const applied = Boolean(plan && positiveQuotas.length === plan.allocation.length && plan.allocation.every(
-        row => Number(quotas?.[`profile:${row.profile_id}`]) === row.seats
-    ));
+    const applied = Boolean(plan?.applied && sameFields(quotas ?? {}, plan.quotas ?? {}));
     const locked = Boolean(busy || !ready);
 
     fieldsContainer.disabled = locked;
     if (authorReply) authorReply.disabled = locked;
     intake.setLocked(locked);
     picker.recommend(plan || legacyMatch ? draft.profile_match.recommended_profile_ids : []);
-    picker.showAllocationErrors(local.detailsDirty ? null : draft.allocation?.errors);
+    picker.showAllocationErrors(local.detailsDirty ? null : draft.quota_errors);
     draftActions.hidden = !draft.application;
     cancelButton.disabled = locked || !draft.application;
     submitAction.hidden = !canMatch;
@@ -215,6 +212,7 @@ function showError(message = "") {
 async function refreshDraft() {
     const {data} = await request(form.dataset.draftUrl);
     draft = data;
+    if (draft.profile_match?.applied) draft.profile_match.quotas = draft.application.details.quotas;
 }
 
 function operationKey(kind, fields, seats) {
@@ -304,7 +302,7 @@ async function matchProfiles(replace) {
         expected_quotas: expectedQuotas,
         replace,
     }, csrfToken);
-    draft = {...draft, ...data, profile_match: plan};
+    draft = {...draft, ...data, profile_match: {...plan, applied: true, quotas: data.application.details.quotas}};
     intake.write(data.application.details);
     persist({details: intake.read(), detailsDirty: false, pendingSubmission: null});
     picker.recommend(plan.recommended_profile_ids);

@@ -135,7 +135,7 @@ class ProjectApplication(models.Model):
             "id": self.pk,
             "status": self.intake_status,
             "fields": self.fields,
-            "details": self.details,
+            "details": {key: value for key, value in self.details.items() if key != "profile_seats"},
         }
 
     class Status(models.TextChoices):

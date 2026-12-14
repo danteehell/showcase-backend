@@ -115,12 +115,18 @@ class QueueTests(TestCase):
         direction.head = self.head
         direction.save()
         data["direction"] = f"{direction.pk}/{self.head.pk}"
-        self.assertContains(self.client.post(self.url, {**data, "preview": 1}), "№1 — 1")
+        self.assertNotContains(self.client.post(self.url, {**data, "preview": 1}), "№1 — 1")
         self.assertEqual(self.client.post(self.url, data).status_code, 302)
         self.case.refresh_from_db()
         self.assertEqual((self.case.stage, self.case.head), ("department", self.head))
         self.assertContains(self.client.get(self.url), "Инициативный · IT · 1 семестр")
         self.assertEqual(sum(self.case.agreed["profile_seats"].values()), 5)
+        self.version.details["profile_seats"] = {"1": 1}
+        self.version.save(update_fields=["details"])
+        page = self.client.get(self.url)
+        for hidden in ("Распределение по профилям", "profile_seats", "№1 — 1", "Пересчитать места"):
+            self.assertNotContains(page, hidden)
+        self.assertContains(page, "Проектная команда")
         self.version.refresh_from_db()
         self.assertEqual(self.version.details["quotas"]["any"], "10")
 

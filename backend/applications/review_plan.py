@@ -65,9 +65,8 @@ class PlanForm(forms.Form):
         mapping = specialty_map()
         if any(not mapping.get(pk) for pk in result["profile_seats"]):
             raise ValidationError("В справочнике отсутствует направление для выбранного профиля.")
-        self.distribution = result["profile_seats"]
         self.plan = {key: values[key] for key in ("type", "theme", "duration", "seats", "direction")}
-        self.plan.update(quotas=quotas, profile_seats=self.distribution,
+        self.plan.update(quotas=quotas, profile_seats=result["profile_seats"],
                          specialties=[item.pk for item in values["specialties"]])
         return values
 

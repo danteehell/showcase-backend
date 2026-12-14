@@ -25,7 +25,9 @@
         {% for decision in version.decisions.all %}
             <p class="mt-4 font-semibold">{{ decision.created_at }} · {{ decision.actor_name }} · {{ decision.get_stage_display }} · {{ decision.get_action_display }}</p>
             {{ decision.reason|linebreaks }}
-            {% for key, change in decision.changes.items %}<p>{{ key }} · {{ change.before }} → {{ change.after }}</p>{% endfor %}
+            {% for key, change in decision.changes.items %}
+                {% if key != "profile_seats" %}<p>{{ key }} · {{ change.before }} → {{ change.after }}</p>{% endif %}
+            {% endfor %}
         {% endfor %}
         {% for match in version.contacts.all %}
         <p>{{ match.actor }} · {{ match.created_at }} · Заявитель — {{ match.applicant|default:"без аккаунта" }} · Кандидат — {{ match.leader|default:"без аккаунта" }}</p>
@@ -47,7 +49,6 @@
     <p>{{ approval.application.type.name }} · {{ approval.application.theme.name }} · {{ approval.application.get_duration_display }}</p>
     <p>{{ approval.application.specialties.all|join:", " }}</p>
     {% for key, count in approval.agreed.quotas.items %}<p>{{ key }} — {{ count }}</p>{% endfor %}
-    <p>{% for id, count in approval.agreed.profile_seats.items %}№{{ id }} — {{ count }} · {% endfor %}</p>
     {% endif %}
     {% for key, label, form in panels %}
     <form method="post" class="flex flex-col gap-4">
@@ -57,8 +58,6 @@
         {% if key == "plan" %}
         <details {% if form.is_bound %}open{% endif %}><summary class="font-semibold cursor-pointer">Параметры проекта и квоты</summary>
         {{ form.as_div }}
-        <button name="preview" class="text-primary-600">Пересчитать места</button>
-        <p>{% for id, count in form.distribution.items %}№{{ id }} — {{ count }} · {% endfor %}</p>
         </details>
         {% else %}
         {{ form.as_div }}

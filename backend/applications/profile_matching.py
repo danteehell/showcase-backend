@@ -77,7 +77,7 @@ def parse_seat_plan(content, catalog_ids, *, primary_seats):
     return profiles
 
 
-def match_state(call):
+def match_with_plan(call):
     recommended = None
     plan = None
     seats = call.request.get("seat_plan_size")
@@ -98,6 +98,15 @@ def match_state(call):
         "operation_key": call.operation_key,
         **({"seats": seats, "allocation": plan} if seats is not None else {}),
     }
+
+
+def match_state(call):
+    state = match_with_plan(call)
+    plan = state.pop("allocation", None)
+    if plan:
+        quotas = call.application.details.get("quotas", {})
+        state["applied"] = quotas == {f"profile:{row['profile_id']}": str(row["seats"]) for row in plan}
+    return state
 
 
 def latest_match(application, fields, seats=None):

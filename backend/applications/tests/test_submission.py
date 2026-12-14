@@ -70,9 +70,11 @@ class SubmissionTests(TestCase):
         self.client.get("/api/draft/")
         ProjectApplication.objects.create(pk=999, session_key=self.client.session.session_key, original_allocation_id=1)
         quotas = {"any": "11"}
-        actual = self.post("draft/details", {"details": {"quotas": quotas}}).json()["allocation"]
-        expected = allocation_state(1, quotas)["profile_seats"]
-        self.assertEqual(actual["profile_seats"], {str(k): v for k, v in expected.items()})
+        response = self.post("draft/details", {"details": {"quotas": quotas}}).json()
+        self.assertNotIn("allocation", response)
+        application = ProjectApplication.objects.get()
+        self.assertEqual(application.allocation_key, 1)
+        self.assertEqual(allocation_state(application.allocation_key, quotas), allocation_state(1, quotas))
 
     def test_submission_requires_whole_rubles(self):
         self.review(self.fields)
@@ -207,9 +209,12 @@ class SubmissionTests(TestCase):
         })
         application = ProjectApplication.objects.get()
         saved = self.post("draft/details", {"application_id": application.pk, "details": details}).json()
-        allocation = saved["allocation"]
-        self.assertEqual(allocation, self.client.get("/api/draft/").json()["allocation"])
-        seats = allocation["profile_seats"]
+        for data in (saved, self.client.get("/api/draft/").json()):
+            self.assertNotIn("allocation", data)
+            self.assertNotIn("profile_seats", data["application"]["details"])
+            self.assertEqual(data["application"]["details"]["quotas"], details["quotas"])
+        from applications.seat_allocation import allocation_state
+        seats = {str(k): v for k, v in allocation_state(application.pk, details["quotas"])["profile_seats"].items()}
         # The source application ID seeds the remainder distribution.
         self.assertEqual(application.pk, 1)
         self.assertEqual(seats, {
@@ -230,6 +235,7 @@ class SubmissionTests(TestCase):
         response = self.post("submit", payload)
         self.assertEqual(response.status_code, 200, response.content)
         application.refresh_from_db()
+        self.assertNotContains(response, "profile_seats")
         self.assertEqual(application.selected_profile_ids, sorted(map(int, seats)))
         self.assertEqual(application.details["profile_seats"], seats)
         self.assertEqual(application.submitted_version.details["profile_seats"], seats)
@@ -257,7 +263,7 @@ class SubmissionTests(TestCase):
         details = valid_details()
         details["quotas"] = {"profile:1": "10", specialty: "15"}
         saved = self.post("draft/details", {"application_id": application.pk, "details": details}).json()
-        self.assertIn(specialty, saved["allocation"]["errors"])
+        self.assertIn(specialty, saved["quota_errors"])
         payload = {
             "application_id": application.pk, "match_id": None,
             "fields": self.fields, "selected_profile_ids": [], "details": details,
@@ -281,8 +287,11 @@ class SubmissionTests(TestCase):
         self.assertEqual(plan, self.match({**self.fields, "seats": 25}).json())
         self.assertEqual(plan, self.client.get("/api/draft/").json()["profile_match"])
         self.match_complete.assert_called_once()
-        self.assertEqual(sum(row["seats"] for row in plan["allocation"]), 25)
-        reserve = [row for row in plan["allocation"] if row["reserve_seats"]]
+        self.assertNotIn("allocation", plan)
+        from applications.profile_matching import match_with_plan
+        allocation = match_with_plan(application.llm_calls.get(pk=plan["id"]))["allocation"]
+        self.assertEqual(sum(row["seats"] for row in allocation), 25)
+        reserve = [row for row in allocation if row["reserve_seats"]]
         self.assertEqual(len(reserve), 3)
         self.assertTrue(all(row["profile_id"] not in {1, 3} and row["seats"] == 1 for row in reserve))
         payload = {
@@ -293,8 +302,10 @@ class SubmissionTests(TestCase):
         self.assertEqual(self.post("profile-matcher/apply", {**payload, "replace": True}, Client()).status_code, 409)
         applied = self.post("profile-matcher/apply", {**payload, "replace": True})
         self.assertEqual(applied.status_code, 200, applied.content)
+        self.assertNotIn("allocation", applied.json())
+        self.assertTrue(self.client.get("/api/draft/").json()["profile_match"]["applied"])
         saved = applied.json()["application"]["details"]
-        self.assertEqual(saved["quotas"], {f"profile:{row['profile_id']}": str(row["seats"]) for row in plan["allocation"]})
+        self.assertEqual(saved["quotas"], {f"profile:{row['profile_id']}": str(row["seats"]) for row in allocation})
         details["team"]["seats"] = "24"
         self.post("draft/details", {"application_id": application.pk, "details": details})
         self.assertEqual(self.post("profile-matcher/apply", {**payload, "replace": True}).status_code, 409)

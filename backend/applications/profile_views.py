@@ -7,7 +7,7 @@ from .author_access import revision_scope
 from .forms import json_object, validated_fields
 from showcase.models import ProjectApplication
 from .profile_catalog import PROFILE_IDS, faculties
-from .profile_matching import latest_match, match_state, planned_seats, run_profile_match
+from .profile_matching import latest_match, match_with_plan, planned_seats, run_profile_match
 from .reviews import can_match_profiles
 from .seat_allocation import allocation_state
 from .submissions import submit_application
@@ -65,7 +65,7 @@ def apply_profile_plan(request):
         return JsonResponse({"error": "План относится к другому числу участников или версии заявки."}, status=409)
 
     old_quotas = application.details.get("quotas", {})
-    allocation = match_state(match)["allocation"]
+    allocation = match_with_plan(match)["allocation"]
     if any(row["profile_id"] not in PROFILE_IDS for row in allocation):
         return JsonResponse({"error": "Каталог профилей изменился. Выполните подбор заново."}, status=409)
     quotas = {f"profile:{row['profile_id']}": str(row["seats"]) for row in allocation}
@@ -77,7 +77,7 @@ def apply_profile_plan(request):
     application.save(update_fields=["details", "updated_at"])
     return JsonResponse({
         "application": application.as_draft(),
-        "allocation": allocation_state(application.allocation_key, quotas),
+        "quota_errors": allocation_state(application.allocation_key, quotas)["errors"],
     })
 
 

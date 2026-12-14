@@ -60,8 +60,4 @@ def snapshot_sections(version):
     team = [("Планируемое количество участников проекта", details.get("team", {}).get("seats"))]
     team.extend((labels.get(key, key), count) for key, count in details.get("quotas", {}).items())
     yield "Проектная команда", team
-    if details.get("profile_seats"):
-        yield "Распределение по профилям", [
-            (labels.get(f"profile:{key}", key), count) for key, count in details["profile_seats"].items()
-        ]
     yield "Дополнительные комментарии", [("Комментарий автора", details.get("comments", {}).get("text"))]
