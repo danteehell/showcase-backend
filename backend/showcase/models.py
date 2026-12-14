@@ -532,7 +532,6 @@ class Project(models.Model):
     )
 
     class Meta:
-        db_table = "showcase_project"
         verbose_name = "Проект"
         verbose_name_plural = "Проекты"
 
@@ -601,7 +600,6 @@ class ProjectPartner(models.Model):
     role = models.CharField(max_length=12, choices=Role, verbose_name="Роль")
 
     class Meta:
-        db_table = "projects_projectpartner"
         ordering = ["pk"]
         verbose_name = "Организация проекта"
         verbose_name_plural = "Организации проекта"

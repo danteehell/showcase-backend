@@ -59,7 +59,6 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "rest_framework",
     "applications",
-    "applications.legacy_project.apps.ProjectMigrationHistory",
     "showcase",
     "tasks",
     "users",
