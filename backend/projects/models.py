@@ -5,7 +5,15 @@ from django.db import models
 from users.models import Specialty, Partner
 
 
+class ProjectQuerySet(models.QuerySet):
+    def published(self):
+        return self.filter(is_published=True)
+
+
 class Project(models.Model):
+    objects = ProjectQuerySet.as_manager()
+    is_published = models.BooleanField(default=False, editable=False, verbose_name="Опубликован")
+
     class Duration(models.TextChoices):
         ONE_SEMESTER = "one_semester", "1 семестр"
         ACADEMIC_YEAR = "academic_year", "Учебный год"
@@ -216,15 +224,15 @@ class Project(models.Model):
 
     @classmethod
     def get_total_count(cls):
-        return cls.objects.count()
+        return cls.objects.published().count()
 
     @classmethod
     def get_active_count(cls):
-        return cls.objects.filter(is_active=True).count()
+        return cls.objects.published().filter(is_active=True).count()
 
     @classmethod
     def get_available_count(cls):
-        return cls.objects.filter(
+        return cls.objects.published().filter(
             is_active=True,
             spots_remaining__gt=0,
         ).count()

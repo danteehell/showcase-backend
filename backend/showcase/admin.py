@@ -74,6 +74,7 @@ def student_admin_link(student):
 
 def create_project_from_application(application):
     project = Project.objects.create(
+        is_published=True,
         title=application.title,
         short_description=application.short_description,
         relevance=application.relevance,
@@ -499,6 +500,11 @@ class ProjectApplicationAdmin(AdminOnlyMixin, ModelAdmin):
 
 @admin.register(Project)
 class ProjectAdmin(ModelAdmin):
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.is_published = True
+        super().save_model(request, obj, form, change)
+
     actions = None
 
     list_display = (
@@ -712,6 +718,7 @@ class ProjectAdmin(ModelAdmin):
         queryset = (
             super()
             .get_queryset(request)
+            .filter(is_published=True)
             .select_related(
                 "type",
                 "theme",
@@ -879,7 +886,7 @@ class CuratorProjectFilter(admin.SimpleListFilter):
     parameter_name = "project"
 
     def lookups(self, request, model_admin):
-        return Project.objects.filter(
+        return Project.objects.published().filter(
             curator=request.user,
         ).order_by("title").values_list(
             "pk",

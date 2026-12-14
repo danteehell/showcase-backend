@@ -12,7 +12,7 @@ from .models import ProjectEnrollment
 
 class ProjectIntegrationBaselineTests(APITestCase):
     def test_existing_project_task_and_student_enrollment(self):
-        project = Project.objects.create(pk=7101, title="Контрольный проект", spots_remaining=3)
+        project = Project.objects.create(pk=7101, is_published=True, title="Контрольный проект", spots_remaining=3)
         task = Task.objects.create(pk=7102, project=project, title="Контрольная задача")
         student = User.objects.create_user(pk=7103, email="student@example.test")
         listing = self.client.get("/api/v1/showcase/projects/")
@@ -40,3 +40,13 @@ class ProjectIntegrationBaselineTests(APITestCase):
         self.assertEqual(enrolled_card, {**card, "spots_remaining": 2})
         task.refresh_from_db()
         self.assertEqual((task.pk, task.project_id), (7102, 7101))
+
+    def test_private_project(self):
+        draft = Project.objects.create(title="Draft", spots_remaining=1)
+        Project.objects.create(title="Hidden", is_published=True, is_active=False)
+        root = "/api/v1/showcase/"
+        self.assertEqual(self.client.get(root + "projects/").json()["data"], [])
+        self.assertEqual(self.client.get(f"{root}projects-viewset/{draft.pk}/").status_code, 404)
+        self.client.force_authenticate(User.objects.create_user(email="guest@example.test"))
+        response = self.client.post(root + "projects/enroll/", {"project_id": draft.pk})
+        self.assertEqual(response.status_code, 404)

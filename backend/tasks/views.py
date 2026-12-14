@@ -76,7 +76,7 @@ class TaskFiltersAPIView(views.APIView):
         categories = list(TaskCategory.objects.values("id", "name", "slug"))
 
         projects = list(
-            Project.objects.filter(tasks__isnull=False).distinct().values("id", "title")
+            Project.objects.published().filter(tasks__isnull=False).distinct().values("id", "title")
         )
 
         active_tasks = Task.objects.filter(status=Task.Status.PUBLISHED)

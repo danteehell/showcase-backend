@@ -33,7 +33,7 @@ User = get_user_model()
 
 def get_project_queryset():
     return (
-        Project.objects.select_related(
+        Project.objects.published().select_related(
             "type",
             "theme",
             "campus",
@@ -153,6 +153,7 @@ class ProjectApplicationViewSet(viewsets.ModelViewSet):
                     )
 
                 project = Project.objects.create(
+                    is_published=True,
                     title=application.title,
                     short_description=application.short_description,
                     relevance=application.relevance,
@@ -483,6 +484,9 @@ class ProjectListAPI(views.APIView):
 
 
 class ProjectViewSet(viewsets.ModelViewSet):
+    def perform_create(self, serializer):
+        serializer.save(is_published=True)
+
     serializer_class = ProjectSerializer
     lookup_field = "id"
 
@@ -570,7 +574,7 @@ class ProjectEnrollmentAPI(views.APIView):
 
         enrollment = (
             ProjectEnrollment.objects.filter(
-                student=request.user
+                student=request.user, project__is_published=True
             )
             .select_related(
                 "project",
@@ -661,7 +665,7 @@ class ProjectEnrollmentAPI(views.APIView):
                         status=status.HTTP_409_CONFLICT,
                     )
 
-                project = Project.objects.select_for_update().get(
+                project = Project.objects.published().select_for_update().get(
                     pk=project_id
                 )
 
