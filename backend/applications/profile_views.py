@@ -77,7 +77,7 @@ def apply_profile_plan(request):
     application.save(update_fields=["details", "updated_at"])
     return JsonResponse({
         "application": application.as_draft(),
-        "allocation": allocation_state(application.pk, quotas),
+        "allocation": allocation_state(application.allocation_key, quotas),
     })
 
 

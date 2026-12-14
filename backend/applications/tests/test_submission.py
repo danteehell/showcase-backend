@@ -64,6 +64,16 @@ class SubmissionTests(TestCase):
             "details": valid_details(),
         }
 
+    def test_imported_allocation_key(self):
+        from applications.seat_allocation import allocation_state
+
+        self.client.get("/api/draft/")
+        Application.objects.create(pk=999, session_key=self.client.session.session_key, original_allocation_id=1)
+        quotas = {"any": "11"}
+        actual = self.post("draft/details", {"details": {"quotas": quotas}}).json()["allocation"]
+        expected = allocation_state(1, quotas)["profile_seats"]
+        self.assertEqual(actual["profile_seats"], {str(k): v for k, v in expected.items()})
+
     def test_submission_requires_whole_rubles(self):
         self.review(self.fields)
         payload = self.payload(self.match())

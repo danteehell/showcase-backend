@@ -16,6 +16,12 @@ class Application(models.Model):
         DRAFT = "draft", "Черновик"
         SUBMITTED_BY_AUTHOR = "submitted_by_author", "Отправлено автором"
 
+    original_allocation_id = models.PositiveBigIntegerField(null=True, editable=False)
+
+    @property
+    def allocation_key(self):
+        return self.original_allocation_id or self.pk
+
     owner = models.ForeignKey("users.User", null=True, on_delete=models.PROTECT)
     project = models.OneToOneField("projects.Project", on_delete=models.PROTECT)
 

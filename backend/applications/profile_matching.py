@@ -89,7 +89,7 @@ def match_state(call):
         else:
             primary = parse_seat_plan(content, names, primary_seats=seats - reserve_size(seats))
             recommended = sorted(primary)
-            plan = allocation_plan(call.application_id, seats, primary, names)
+            plan = allocation_plan(call.application.allocation_key, seats, primary, names)
     return {
         "id": call.pk,
         "status": call.status,

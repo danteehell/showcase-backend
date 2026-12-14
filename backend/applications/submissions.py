@@ -46,7 +46,7 @@ def submit_application(session_key, application_id, match_id, fields, selected_p
         if ALLOCATION_IDS.intersection(quotas):
             selected_profile_ids = sorted(int(key.removeprefix("profile:")) for key in quotas if key.startswith("profile:"))
     else:
-        allocation = allocation_state(application.pk, quotas)
+        allocation = allocation_state(application.allocation_key, quotas)
         if allocation["errors"]:
             return {"errors": {f"quota-{key}": [message] for key, message in allocation["errors"].items()}}, 400
         details["profile_seats"] = {str(key): count for key, count in allocation["profile_seats"].items()}

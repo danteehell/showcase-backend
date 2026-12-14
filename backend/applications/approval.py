@@ -166,7 +166,7 @@ def decide(approval_id, user, expected_stage, expected_version, action, *,
                     raise ValidationError("Для квот укажите целое неотрицательное число мест.")
                 if sum(counts.values()) != parameters["seats"]:
                     raise ValidationError("Сумма квот должна равняться числу мест.")
-                allocation = allocation_state(approval.application_id, counts)
+                allocation = allocation_state(approval.application.allocation_key, counts)
                 if allocation["errors"]:
                     raise ValidationError("Для одной или нескольких квот нет подходящих профилей.")
                 old_quotas = approval.agreed.get("quotas", version.details.get("quotas", {}))

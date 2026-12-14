@@ -48,7 +48,7 @@ def draft(request):
     match = latest_match(application, application.fields, seats) or latest_match(application, application.fields)
     return JsonResponse({
         "application": application.as_draft(),
-        "allocation": allocation_state(application.pk, application.details.get("quotas", {})),
+        "allocation": allocation_state(application.allocation_key, application.details.get("quotas", {})),
         "editing": editing_state(application),
         "profile_match": match_state(match) if match else None,
         **({"selected_profile_ids": application.selected_profile_ids} if request.headers.get("X-Application-Revision") else {}),
@@ -81,7 +81,7 @@ def save_intake(request):
     application.save(update_fields=["details", "updated_at"])
     return JsonResponse({
         "application": application.as_draft(),
-        "allocation": allocation_state(application.pk, details["quotas"]),
+        "allocation": allocation_state(application.allocation_key, details["quotas"]),
     })
 
 
