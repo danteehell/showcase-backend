@@ -504,6 +504,7 @@ class ProjectApplicationAdmin(AdminOnlyMixin, ModelAdmin):
 
 
 class ProjectPartnerInline(AdminOnlyMixin, TabularInline):
+    show_title = False
     after_section = "project-info"
 
     def has_add_permission(self, request, obj=None):
