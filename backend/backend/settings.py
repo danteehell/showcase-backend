@@ -357,13 +357,13 @@ UNFOLD = {
                     {
                         "title": _("Все проекты"),
                         "icon": "folder_open",
-                        "link": reverse_lazy("admin:projects_project_changelist"),
+                        "link": reverse_lazy("admin:showcase_project_changelist"),
                         "permission": is_admin_user,
                     },
                     {
                         "title": _("Мои проекты"),
                         "icon": "folder_open",
-                        "link": reverse_lazy("admin:projects_project_changelist"),
+                        "link": reverse_lazy("admin:showcase_project_changelist"),
                         "permission": is_curator_user,
                     },
                     {

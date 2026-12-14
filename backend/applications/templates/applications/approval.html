@@ -43,8 +43,8 @@
     {% endif %}
     {% if approval.agreed %}
     <h2>Согласованный план · {{ approval.agreed.seats }} мест</h2>
-    <p>{{ approval.application.project.type }} · {{ approval.application.project.theme }} · {{ approval.application.project.get_duration_display }}</p>
-    <p>{{ approval.application.project.specialties.all|join:", " }}</p>
+    <p>{{ approval.application.type.name }} · {{ approval.application.theme.name }} · {{ approval.application.get_duration_display }}</p>
+    <p>{{ approval.application.specialties.all|join:", " }}</p>
     {% for key, count in approval.agreed.quotas.items %}<p>{{ key }} — {{ count }}</p>{% endfor %}
     <p>{% for id, count in approval.agreed.profile_seats.items %}№{{ id }} — {{ count }} · {% endfor %}</p>
     {% endif %}

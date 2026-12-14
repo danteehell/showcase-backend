@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from .approval_models import ApplicationVersion, Approval, ApprovalDecision
 from .intake import whole_rubles
-from .models import Application
+from showcase.models import ProjectApplication
 from .reviews import can_match_profiles
 
 Stage = Approval.Stage
@@ -64,7 +64,6 @@ def can_decide(user, approval):
 def append_version(approval, application, author_reply=""):
     from .profile_catalog import PROFILES, specialty_map
 
-    project = application.project
     mapping = specialty_map()
     profiles = []
     for item in PROFILES:
@@ -74,11 +73,11 @@ def append_version(approval, application, author_reply=""):
                 "id": item["id"], "name": item["name"], "faculty": item["faculty"],
                 "code": item["code"], "specialty": specialty.name if specialty else None,
             })
-    project.specialties.set({mapping[i] for i in application.selected_profile_ids if mapping.get(i)})
+    application.specialties.set({mapping[i] for i in application.selected_profile_ids if mapping.get(i)})
     approval.number += 1
     version = ApplicationVersion.objects.create(
         approval=approval, source=application, number=approval.number,
-        catalog={"type": project.type.name if project.type else "", "theme": project.theme.name if project.theme else "",
+        catalog={"type": application.type.name if application.type else "", "theme": application.theme.name if application.theme else "",
                  "profiles": profiles, "allocation_key": application.allocation_key},
         fields=application.fields, details=application.details,
         selected_profile_ids=application.selected_profile_ids, author_reply=author_reply,
@@ -154,6 +153,15 @@ def decide(approval_id, user, expected_stage, expected_version, action, *,
             approval.stage = Stage.REJECTED
         else:
             approval.stage = NEXT_STAGE[previous_stage]
+        if approval.stage in (Stage.APPROVED, Stage.REJECTED):
+            item = approval.application
+            if approval.stage == Stage.REJECTED:
+                item.status = item.Status.REJECTED
+                item.rejection_reason_choice = item.RejectionReason.OTHER
+                item.rejection_reason_text = reason
+            else:
+                item.status = item.Status.APPROVED
+            item.save(update_fields=["status", "rejection_reason_choice", "rejection_reason_text", "updated_at"])
         approval.save(update_fields=("stage", "direction", "head", "agreed", "revision_draft"))
     else:
         raise ValidationError("Действие недоступно на этом этапе.")
@@ -183,7 +191,7 @@ def start_revision(approval_id, *, expected_version):
     version = current_version(approval)
     draft = approval.application
     draft.session_key = uuid4().hex
-    draft.status = Application.Status.DRAFT
+    draft.intake_status = ProjectApplication.IntakeStatus.DRAFT
     draft.submitted_at = None
     draft.details = editable_details(version.details)
     if not can_match_profiles(draft, version.fields):

@@ -4,11 +4,11 @@ from django.dispatch import receiver
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 
-from .models import Application
+from showcase.models import ProjectApplication
 
 
 def drafts(user):
-    return Application.objects.filter(owner=user, status=Application.Status.DRAFT).exclude(
+    return ProjectApplication.objects.filter(applicant=user, intake_status=ProjectApplication.IntakeStatus.DRAFT).exclude(
         approval__isnull=False
     )
 
@@ -19,10 +19,10 @@ def claim_guest(sender, request, user, **kwargs):
         return
     key = request.session.pop("guest_draft_key", None)
     if key:
-        guest = Application.objects.filter(session_key=key, owner=None, status="draft").first()
+        guest = ProjectApplication.objects.filter(session_key=key, applicant=None, intake_status=ProjectApplication.IntakeStatus.DRAFT).first()
         if guest:
-            Application.objects.filter(pk=guest.pk, owner=None, status="draft").update(
-                owner=user, session_key=f"claimed:{guest.pk}"
+            ProjectApplication.objects.filter(pk=guest.pk, applicant=None, intake_status=ProjectApplication.IntakeStatus.DRAFT).update(
+                applicant=user, session_key=f"claimed:{guest.pk}"
             )
 
 

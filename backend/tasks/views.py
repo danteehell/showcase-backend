@@ -5,7 +5,7 @@ from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from projects.models import Project
+from showcase.models import Project
 from users.permissions import IsStudent
 
 from .models import Task, TaskAssignment, TaskCategory

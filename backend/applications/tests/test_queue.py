@@ -3,7 +3,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from users.models import User
-from applications.models import Application, Approval, ApplicationVersion, ApprovalDecision
+from showcase.models import ProjectApplication
+from applications.models import Approval, ApplicationVersion, ApprovalDecision
 
 
 class QueueTests(TestCase):
@@ -12,7 +13,7 @@ class QueueTests(TestCase):
             User.objects.create_user(email=f"{i}@example.test", role=role)
             for i, role in enumerate(["admin", "direction_head", "direction_head", "rector", "curator"])
         ]
-        app = Application.objects.create(session_key="test", title="Контрольная тема", status="submitted_by_author")
+        app = ProjectApplication.objects.create(session_key="test", title="Контрольная тема", intake_status="submitted_by_author")
         self.case = Approval.objects.create(application=app, stage="department", head=self.head, number=1)
         self.version = ApplicationVersion.objects.create(
             approval=self.case, source=app, number=1, fields=app.fields, details={},
@@ -55,7 +56,7 @@ class QueueTests(TestCase):
         self.client.post(self.url, {**data, "applicant": self.head.pk})
         match = self.version.contacts.last()
         self.assertEqual((match.actor, match.applicant), (self.cpd, self.head))
-        self.assertIsNone(Application.objects.get().owner)
+        self.assertIsNone(ProjectApplication.objects.get().applicant)
 
     def test_organizations(self):
         from users.models import Partner
@@ -70,7 +71,7 @@ class QueueTests(TestCase):
         self.assertEqual(self.client.post(self.url, data).status_code, 302)
         self.assertEqual(self.client.post(self.url, data).status_code, 409)
         self.assertEqual(set(self.version.organizations.values_list("alias", flat=True)), {"Сбер", "Сбербанк"})
-        self.assertEqual(set(self.case.application.project.organizations.values_list("role", flat=True)),
+        self.assertEqual({self.version.details["partners"][m.position]["kind"] for m in self.version.organizations.all()},
                          {"partner", "customer"})
 
     def test_plan(self):
@@ -96,6 +97,7 @@ class QueueTests(TestCase):
         self.assertEqual(self.client.post(self.url, data).status_code, 302)
         self.case.refresh_from_db()
         self.assertEqual((self.case.stage, self.case.head), ("department", self.head))
+        self.assertContains(self.client.get(self.url), "Инициативный · IT · 1 семестр")
         self.assertEqual(sum(self.case.agreed["profile_seats"].values()), 5)
         self.version.refresh_from_db()
         self.assertEqual(self.version.details["quotas"]["any"], "10")
@@ -130,9 +132,9 @@ class QueueTests(TestCase):
         decision = self.version.decisions.last()
         self.assertEqual(decision.actor, self.rector)
         self.assertTrue(decision.created_at)
-        project = self.case.application.project
-        self.assertFalse(project.is_published)
-        self.assertEqual(self.client.get(f"/api/v1/showcase/projects-viewset/{project.pk}/").status_code, 404)
+        self.case.application.refresh_from_db()
+        self.assertEqual(self.case.application.status, "approved")
+        self.assertIsNone(self.case.application.project_id)
 
     def test_rector_return_and_stale_post(self):
         self.decision(self.head, "approve")

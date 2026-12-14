@@ -12,7 +12,7 @@ from .author_access import revision_scope
 from .forms import json_object, validated_fields
 from .intake import draft_details
 from .llm_operations import Status, expire_running_calls
-from .models import APPLICATION_FIELDS, Application
+from showcase.models import APPLICATION_FIELDS, ProjectApplication
 from .profile_matching import latest_match, match_state, planned_seats
 from .seat_allocation import allocation_state
 from .reviews import decide_revision, editing_state, run_review
@@ -35,8 +35,8 @@ def owner_session_key(request):
 @require_GET
 @ensure_csrf_cookie
 def draft(request):
-    application = Application.objects.filter(
-        session_key=owner_session_key(request), status=Application.Status.DRAFT
+    application = ProjectApplication.objects.filter(
+        session_key=owner_session_key(request), intake_status=ProjectApplication.IntakeStatus.DRAFT
     ).first()
     if application is None:
         if request.user.is_authenticated:
@@ -70,9 +70,9 @@ def save_intake(request):
         return JsonResponse({"errors": error.message_dict}, status=400)
 
     owner = owner_session_key(request)
-    drafts = Application.objects.select_for_update().filter(session_key=owner, status=Application.Status.DRAFT)
+    drafts = ProjectApplication.objects.select_for_update().filter(session_key=owner, intake_status=ProjectApplication.IntakeStatus.DRAFT)
     if application_id is None:
-        application, _ = drafts.get_or_create(session_key=owner, status=Application.Status.DRAFT, defaults={"details": details})
+        application, _ = drafts.get_or_create(session_key=owner, intake_status=ProjectApplication.IntakeStatus.DRAFT, defaults={"details": details})
     else:
         application = drafts.filter(pk=application_id).first()
         if application is None:
@@ -93,21 +93,19 @@ def cancel_draft(request, application_id):
     if not 0 < application_id < 2**63:
         return JsonResponse({"error": "Некорректный номер заявки."}, status=400)
 
-    application = Application.objects.select_for_update().filter(
+    application = ProjectApplication.objects.select_for_update().filter(
         pk=application_id, session_key=owner_session_key(request)
     ).first()
     if application is None:
         return JsonResponse({"application": None})
-    if application.status != Application.Status.DRAFT:
+    if application.intake_status != ProjectApplication.IntakeStatus.DRAFT:
         return JsonResponse({"error": "Заявка уже отправлена."}, status=409)
 
     expire_running_calls(application)
     if application.llm_calls.filter(status=Status.RUNNING).exists():
         return JsonResponse({"error": "Дождитесь завершения проверки или подбора направлений."}, status=409)
 
-    project = application.project
     application.delete()
-    project.delete()
     return JsonResponse({"application": None})
 
 

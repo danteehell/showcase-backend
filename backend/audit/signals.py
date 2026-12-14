@@ -13,10 +13,14 @@ from .models import AuditEntry
 from .snapshots import create_snapshot
 
 
-TRACKED_APPS = {"projects", "showcase", "users", "tasks"}
+TRACKED_APPS = {"showcase", "users", "tasks"}
 
 
-def should_track(sender, raw=False):
+def should_track(instance, raw=False):
+    sender = type(instance)
+    # Intake has its own immutable versions. Never log session keys or editor state.
+    if sender._meta.label_lower == "showcase.projectapplication" and getattr(instance, "intake_status", None):
+        return False
     return (
         not raw
         and sender._meta.apps is AuditEntry._meta.apps
@@ -49,7 +53,7 @@ def create_entry(instance, action, before, after):
 
 @receiver(pre_save)
 def capture_before_save(sender, instance, raw=False, **kwargs):
-    if not should_track(sender, raw):
+    if not should_track(instance, raw):
         return
 
     if instance.pk is None:
@@ -66,7 +70,7 @@ def capture_before_save(sender, instance, raw=False, **kwargs):
 
 @receiver(post_save)
 def record_save(sender, instance, created, raw=False, **kwargs):
-    if not should_track(sender, raw):
+    if not should_track(instance, raw):
         return
 
     before = getattr(instance, "_audit_before", None)
@@ -86,7 +90,7 @@ def record_save(sender, instance, created, raw=False, **kwargs):
 
 @receiver(pre_delete)
 def capture_before_delete(sender, instance, **kwargs):
-    if not should_track(sender):
+    if not should_track(instance):
         return
 
     instance._audit_before_delete = create_snapshot(instance)
@@ -94,7 +98,7 @@ def capture_before_delete(sender, instance, **kwargs):
 
 @receiver(post_delete)
 def record_delete(sender, instance, **kwargs):
-    if not should_track(sender):
+    if not should_track(instance):
         return
 
     create_entry(
@@ -107,7 +111,7 @@ def record_delete(sender, instance, **kwargs):
 
 @receiver(m2m_changed)
 def record_many_to_many(sender, instance, action, reverse, **kwargs):
-    if reverse or not should_track(instance.__class__):
+    if reverse or not should_track(instance):
         return
 
     field = next(

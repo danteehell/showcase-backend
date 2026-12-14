@@ -6,8 +6,7 @@ from rest_framework.test import APITestCase
 from tasks.models import Task
 from users.models import User
 
-from projects.models import Project
-from .models import ProjectEnrollment
+from .models import Project, ProjectEnrollment
 
 
 class ProjectIntegrationBaselineTests(APITestCase):
@@ -83,7 +82,7 @@ class ProjectIntegrationBaselineTests(APITestCase):
         project = Project.objects.create(title="Практика", is_published=True, support_kinds=["internships"])
         user = User.objects.create_user(email="review@example.test", role="admin")
         self.client.force_login(user)
-        url = reverse("admin:projects_project_change", args=[project.pk])
+        url = reverse("admin:showcase_project_change", args=[project.pk])
         preview = self.client.get(url)
         self.assertContains(preview, "Редактировать")
         self.assertNotContains(preview, 'name="title"')
@@ -99,3 +98,34 @@ class ProjectIntegrationBaselineTests(APITestCase):
         project.support_kinds = ["software"]
         project.save(update_fields=["support_kinds"])
         self.assertEqual(self.client.get(listing).json()["data"], [])
+
+    def test_student_application_api_isolated_from_intake(self):
+        from .models import ProjectApplication
+        from audit.models import AuditEntry
+
+        url = "/api/v1/showcase/applications/"
+        student = User.objects.create_user(email="student@example.test")
+        self.client.force_authenticate(student)
+        response = self.client.post(url, {"title": "Заявка студента"}, format="json")
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.data["status"], "pending")
+        self.assertEqual(response.data["applicant"], student.pk)
+        self.assertNotIn("session_key", response.data)
+        legacy = ProjectApplication.objects.get(pk=response.data["id"])
+        draft = ProjectApplication.objects.create(session_key="private", applicant=student)
+        self.assertFalse(AuditEntry.objects.filter(
+            content_type__model="projectapplication", object_id=str(draft.pk)
+        ).exists())
+        self.assertEqual(self.client.get(f"{url}{draft.pk}/").status_code, 404)
+        self.client.force_authenticate(User.objects.create_user(email="admin@example.test", role="admin"))
+        for state in ("draft", "submitted_by_author"):
+            draft.intake_status = state
+            draft.save(update_fields=["intake_status"])
+            self.assertEqual(self.client.get(f"{url}{draft.pk}/").status_code, 404)
+            self.assertEqual(self.client.post(f"{url}{draft.pk}/approve/").status_code, 404)
+        self.assertFalse(Project.objects.exists())
+        response = self.client.post(f"{url}{legacy.pk}/approve/")
+        self.assertEqual(response.status_code, 200, response.content)
+        legacy.refresh_from_db()
+        self.assertEqual(legacy.project_id, response.data["project_id"])
+        self.assertEqual(Project.objects.published().get().title, legacy.title)

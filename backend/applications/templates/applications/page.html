@@ -19,7 +19,7 @@
                 <img class="hero-art" src="{% static 'applications/images/hero.png' %}" alt="">
                 <div class="hero-copy">
                     {% if revision %}
-                        <h1>Доработка заявки №{{ revision.application_id }}</h1>
+                        <h1>Доработка заявки №{{ revision.application.application_number }}</h1>
                         <p><a href="{% url 'author_status' revision.pk %}">Статус заявки</a></p>
                     {% else %}
                         <h1>Подай заявку на <strong>проект</strong></h1>
@@ -29,7 +29,7 @@
             </header>
 
             {% for item in owned %}
-            <p><a href="{% url 'author_status' item.pk %}">Заявка №{{ item.application_id }} · {{ item.get_stage_display }}</a></p>
+            <p><a href="{% url 'author_status' item.pk %}">Заявка №{{ item.application.application_number }} · {{ item.get_stage_display }}</a></p>
             {% endfor %}
             <form class="card" id="application-form" data-storage="{{ request.session.form_storage }}" novalidate
                   {% if revision %}

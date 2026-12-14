@@ -14,7 +14,7 @@ from django.views.decorators.http import require_GET, require_POST, require_http
 
 from .approval import LINK_AGE, Stage, StaleApproval, claim_link_request, start_revision
 from .approval_models import Approval, ApprovalDecision
-from .models import Application
+from showcase.models import ProjectApplication
 
 logger = logging.getLogger(__name__)
 SALT = "application-author-link"
@@ -48,7 +48,7 @@ def granted_version(request, approval_id):
 
 def has_access(request, approval):
     return (
-        request.user.is_authenticated and approval.application.owner_id == request.user.pk
+        request.user.is_authenticated and approval.application.applicant_id == request.user.pk
     ) or granted_version(request, approval.pk) == approval.number
 
 
@@ -65,7 +65,7 @@ def revision_scope(request):
     ).select_related("application", "revision_draft").first()
     if approval is None:
         raise PermissionDenied
-    if request.user.is_authenticated and approval.application.owner_id == request.user.pk:
+    if request.user.is_authenticated and approval.application.applicant_id == request.user.pk:
         if approval.stage == Stage.RETURNED or request.resolver_match.url_name == "submit":
             return approval
     if version is None:
@@ -76,7 +76,7 @@ def revision_scope(request):
     if (
         request.resolver_match.url_name == "submit"
         and approval.number == version + 1
-        and approval.revision_draft.status == Application.Status.SUBMITTED_BY_AUTHOR
+        and approval.revision_draft.intake_status == ProjectApplication.IntakeStatus.SUBMITTED_BY_AUTHOR
     ):
         return approval
     raise PermissionDenied
@@ -93,17 +93,17 @@ def send_author_link(approval, request):
         title = version.fields["title"] if version else approval.application.title
         body = render_to_string("applications/author_email.txt", {
             "title": title,
-            "number": approval.application_id,
+            "number": approval.application.application_number,
             "returned": approval.stage == Stage.RETURNED,
             "url": url,
             "days": LINK_AGE.days,
         }).strip()
         return bool(send_mail(
-            f"Проектная заявка №{approval.application_id}", body,
+            f"Проектная заявка №{approval.application.application_number}", body,
             settings.DEFAULT_FROM_EMAIL, [approval.author_email],
         ))
     except Exception:
-        logger.exception("Не удалось отправить ссылку для заявки %s", approval.application_id)
+        logger.exception("Не удалось отправить ссылку для заявки %s", approval.application.application_number)
         return False
 
 
@@ -118,7 +118,13 @@ def request_link(request):
     form = LinkRequestForm(request.POST if request.method == "POST" else None, initial={"number": request.GET.get("number")})
     sent = False
     if request.method == "POST" and form.is_valid():
-        approval = Approval.objects.filter(application_id=form.cleaned_data["number"]).first()
+        from django.db.models import Q
+
+        number = form.cleaned_data["number"]
+        approval = Approval.objects.filter(
+            Q(application__legacy_number=number) |
+            Q(application_id=number, application__legacy_number__isnull=True)
+        ).first()
         if approval and claim_link_request(approval.pk, form.cleaned_data["email"]):
             send_author_link(approval, request)
         sent = True
@@ -151,7 +157,7 @@ def accept_link(request, token):
 def prepare_revision(request, approval_id):
     version = granted_version(request, approval_id)
     if request.user.is_authenticated:
-        owned = Approval.objects.filter(pk=approval_id, application__owner=request.user).first()
+        owned = Approval.objects.filter(pk=approval_id, application__applicant=request.user).first()
         if owned:
             version = owned.number
     if version is None or not Approval.objects.filter(pk=approval_id, number=version).exists():

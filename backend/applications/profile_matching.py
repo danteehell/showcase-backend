@@ -11,7 +11,7 @@ from ai.contracts import required_object, strict_json_format
 from ai.responses import response_content
 
 from .llm_operations import OPERATION_HTTP_STATUS, Status, complete_call, expire_running_calls
-from .models import Application
+from showcase.models import ProjectApplication
 from .profile_catalog import PROFILE_IDS
 from .prompts import PromptTexts
 from .review_models import ReviewCall
@@ -141,8 +141,8 @@ def match_messages(prompts, fields, primary_seats=None):
 
 def run_profile_match(session_key, fields, operation_key, seats=None):
     with transaction.atomic():
-        application = Application.objects.filter(
-            session_key=session_key, status=Application.Status.DRAFT
+        application = ProjectApplication.objects.filter(
+            session_key=session_key, intake_status=ProjectApplication.IntakeStatus.DRAFT
         ).first()
         if application is None:
             return {"error": "Сначала отредактируйте заявку."}, 409

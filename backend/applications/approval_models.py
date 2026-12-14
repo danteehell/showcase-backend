@@ -35,7 +35,7 @@ class Approval(models.Model):
         REJECTED = "rejected", "Отклонена"
         APPROVED = "approved", "Согласовано"
 
-    application = models.OneToOneField("Application", on_delete=models.PROTECT, related_name="approval")
+    application = models.OneToOneField("showcase.ProjectApplication", on_delete=models.PROTECT, related_name="approval")
     stage = models.CharField("этап", max_length=16, choices=Stage, default=Stage.ARCHIVE, db_index=True)
     number = models.PositiveIntegerField("текущая версия", default=0)
     department = models.ForeignKey(Department, verbose_name="подразделение", null=True, blank=True, on_delete=models.PROTECT)
@@ -43,7 +43,7 @@ class Approval(models.Model):
     head = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT)
     agreed = models.JSONField(default=dict, blank=True)
     author_email = models.EmailField(blank=True)
-    revision_draft = models.ForeignKey("Application", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    revision_draft = models.ForeignKey("showcase.ProjectApplication", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     link_requested_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
@@ -57,7 +57,7 @@ class Approval(models.Model):
 
 class ApplicationVersion(models.Model):
     approval = models.ForeignKey(Approval, on_delete=models.PROTECT, related_name="versions")
-    source = models.ForeignKey("Application", on_delete=models.PROTECT, related_name="submitted_versions")
+    source = models.ForeignKey("showcase.ProjectApplication", on_delete=models.PROTECT, related_name="submitted_versions")
     number = models.PositiveIntegerField()
     catalog = models.JSONField(default=dict)
     fields = models.JSONField()
@@ -71,7 +71,7 @@ class ApplicationVersion(models.Model):
         constraints = [models.UniqueConstraint(fields=("approval", "number"), name="unique_application_version")]
 
     def __str__(self):
-        return f"№{self.approval.application_id}, версия {self.number}"
+        return f"№{self.approval.application.application_number}, версия {self.number}"
 
 
 class ApprovalDecision(models.Model):

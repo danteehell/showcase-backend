@@ -24,7 +24,7 @@ class ApprovalAdmin(ModelAdmin):
     list_display = ("application", "stage", "number", "direction", "head")
     list_filter = ("stage", "direction")
     list_select_related = ("application", "direction", "head")
-    search_fields = ("=application__id", "application__title", "author_email")
+    search_fields = ("=application__id", "=application__legacy_number", "application__title", "author_email")
     actions = None
 
     def has_module_permission(self, request):
@@ -98,7 +98,7 @@ class ApprovalAdmin(ModelAdmin):
             version.sections = snapshot_sections(version)
         context = {
             **self.admin_site.each_context(request),
-            "title": f"Заявка №{approval.application_id} · {approval.get_stage_display()}",
+            "title": f"Заявка №{approval.application.application_number} · {approval.get_stage_display()}",
             "opts": self.model._meta,
             "approval": approval, "resend": resend,
             "versions": versions, "panels": panels, "marker": marker,

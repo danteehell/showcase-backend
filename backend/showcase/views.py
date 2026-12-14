@@ -13,8 +13,8 @@ from rest_framework.response import Response
 from users.models import Specialty
 from users.permissions import IsAdminOrCurator
 
-from projects.models import Project
 from .models import (
+    Project,
     FilterCategory,
     ProjectApplication,
     ProjectEnrollment,
@@ -95,7 +95,7 @@ class ProjectApplicationViewSet(viewsets.ModelViewSet):
         if not user.is_authenticated:
             return ProjectApplication.objects.none()
 
-        queryset = ProjectApplication.objects.select_related(
+        queryset = ProjectApplication.objects.filter(intake_status__isnull=True).select_related(
             "applicant",
             "type",
             "theme",
@@ -137,7 +137,7 @@ class ProjectApplicationViewSet(viewsets.ModelViewSet):
             with transaction.atomic():
                 application = (
                     self.get_queryset()
-                    .select_for_update()
+                    .select_for_update(of=("self",))
                     .get(pk=application.pk)
                 )
 
@@ -186,9 +186,11 @@ class ProjectApplicationViewSet(viewsets.ModelViewSet):
                         text=application.tasks,
                     )
 
+                application.project = project
                 application.status = ProjectApplication.Status.APPROVED
                 application.save(
                     update_fields=[
+                        "project",
                         "status",
                         "updated_at",
                     ]
@@ -258,7 +260,7 @@ class ProjectApplicationViewSet(viewsets.ModelViewSet):
             with transaction.atomic():
                 application = (
                     self.get_queryset()
-                    .select_for_update()
+                    .select_for_update(of=("self",))
                     .get(pk=application.pk)
                 )
 

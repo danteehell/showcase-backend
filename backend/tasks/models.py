@@ -62,7 +62,7 @@ class Task(models.Model):
     )
 
     project = models.ForeignKey(
-        "projects.Project",
+        "showcase.Project",
         on_delete=models.CASCADE,
         related_name="project_tasks",
         verbose_name="Проект",

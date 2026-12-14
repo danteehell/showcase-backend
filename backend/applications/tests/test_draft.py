@@ -6,7 +6,7 @@ from uuid import uuid4
 from django.test import Client, TestCase
 
 from ai.contracts import ChatError, ChatReply
-from applications.models import Application
+from showcase.models import ProjectApplication
 from applications.review_schema import editing_response_format
 
 
@@ -82,30 +82,30 @@ class DraftAndReviewTests(TestCase):
             self.assertEqual(self.client.get("/api/draft/").json(), {"application": None})
         response = self.client.patch("/api/draft/", {"title": "текст"}, content_type="application/json")
         self.assertEqual(response.status_code, 405)
-        self.assertFalse(Application.objects.exists())
+        self.assertFalse(ProjectApplication.objects.exists())
         self.complete.assert_not_called()
 
     def test_cancel_removes_owned_draft_and_its_editing_calls(self):
         self.assertEqual(self.review(valid_fields()).status_code, 200)
-        application = Application.objects.get()
+        application = ProjectApplication.objects.get()
         url = f"/api/draft/{application.pk}/cancel/"
         self.assertEqual(Client().post(url).status_code, 200)
-        self.assertTrue(Application.objects.filter(pk=application.pk).exists())
+        self.assertTrue(ProjectApplication.objects.filter(pk=application.pk).exists())
         self.assertEqual(self.client.post(url).status_code, 200)
         self.assertEqual(self.client.post(url).status_code, 200)
-        self.assertFalse(Application.objects.filter(pk=application.pk).exists())
+        self.assertFalse(ProjectApplication.objects.filter(pk=application.pk).exists())
         self.assertFalse(application.llm_calls.exists())
         self.assertEqual(self.client.get("/api/draft/").json(), {"application": None})
         self.assertEqual(self.review(valid_fields()).status_code, 200)
 
     def test_cancel_preserves_submitted_application(self):
         self.assertEqual(self.review(valid_fields()).status_code, 200)
-        application = Application.objects.get()
-        application.status = Application.Status.SUBMITTED_BY_AUTHOR
-        application.save(update_fields=["status"])
+        application = ProjectApplication.objects.get()
+        application.intake_status = ProjectApplication.IntakeStatus.SUBMITTED_BY_AUTHOR
+        application.save(update_fields=["intake_status"])
         response = self.client.post(f"/api/draft/{application.pk}/cancel/")
         self.assertEqual(response.status_code, 409)
-        self.assertTrue(Application.objects.filter(pk=application.pk).exists())
+        self.assertTrue(ProjectApplication.objects.filter(pk=application.pk).exists())
 
     def test_invalid_review_reports_all_field_errors_without_saving(self):
         for fields in ({}, dict.fromkeys(FIELD_LIMITS, " ")):
@@ -121,7 +121,7 @@ class DraftAndReviewTests(TestCase):
                     response = self.review({**valid_fields(), name: value})
                     self.assertEqual(response.status_code, 400)
                     self.assertIn(name, response.json()["errors"])
-        self.assertFalse(Application.objects.exists())
+        self.assertFalse(ProjectApplication.objects.exists())
         self.complete.assert_not_called()
 
     def test_first_valid_review_saves_normalized_fields_for_its_session(self):
@@ -134,13 +134,13 @@ class DraftAndReviewTests(TestCase):
         system, user_message = self.complete.call_args.args[0]
         self.assertEqual(user_message["role"], "user")
         self.assertEqual(user_message["content"], "\n\n".join(
-            f"{Application._meta.get_field(name).verbose_name} ({name})\n{value}"
+            f"{ProjectApplication._meta.get_field('expected_result' if name == 'result' else name).verbose_name} ({name})\n{value}"
             for name, value in fields.items()
         ))
         self.assertNotIn("<application_data>", system["content"])
         self.assertNotIn("Редактирование после уточнений", system["content"])
         self.assertIn("Сопоставь актуальность с проблемой", system["content"])
-        application = Application.objects.get()
+        application = ProjectApplication.objects.get()
         self.assertEqual(application.llm_calls.get().request["response_format"], editing_response_format(FIELD_LIMITS))
         self.assertEqual(self.client.get("/api/draft/").json()["application"], {
             "id": application.pk, "status": "draft", "fields": fields, "details": {},
@@ -159,7 +159,7 @@ class DraftAndReviewTests(TestCase):
         self.assertEqual(replay.status_code, 200)
         self.assertEqual(replay.json(), first.json())
         self.complete.assert_called_once()
-        self.assertEqual(Application.objects.count(), 1)
+        self.assertEqual(ProjectApplication.objects.count(), 1)
 
     def test_failed_provider_call_saves_fields_and_does_not_spend_a_check(self):
         fields = valid_fields()
@@ -171,7 +171,7 @@ class DraftAndReviewTests(TestCase):
         self.assertEqual(retry.status_code, 200, retry.content)
         self.assertEqual(retry.json()["status"], "success")
         self.assertEqual(self.complete.call_count, 2)
-        self.assertEqual(Application.objects.count(), 1)
+        self.assertEqual(ProjectApplication.objects.count(), 1)
 
     def test_invalid_model_output_does_not_spend_a_check(self):
         fields = valid_fields()
@@ -331,7 +331,7 @@ class DraftAndReviewTests(TestCase):
     def test_legacy_draft_keeps_text_and_uses_new_editor(self):
         fields = valid_fields()
         self.client.get("/api/draft/")
-        application = Application.objects.create(session_key=self.client.session.session_key, **fields)
+        application = ProjectApplication.objects.create(session_key=self.client.session.session_key, **fields)
         legacy = application.llm_calls.create(
             stage="review", status="success", request={}, response="old-format",
             model="test-model", provider="test-provider", application_fields=fields,

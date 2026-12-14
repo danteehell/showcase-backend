@@ -10,7 +10,7 @@ from ai.configuration import get_chat_client, provider_name, required_setting
 from ai.responses import response_content
 
 from .llm_operations import OPERATION_HTTP_STATUS, Status, complete_call, expire_running_calls
-from .models import APPLICATION_FIELDS, Application
+from showcase.models import APPLICATION_FIELDS, ProjectApplication
 from .prompts import PromptTexts
 from .review_content import editing_messages, parse_editing
 from .review_schema import editing_response_format
@@ -115,16 +115,16 @@ def existing_call(calls, state, payload, operation_key):
 
 def run_review(session_key, payload, operation_key=None):
     with transaction.atomic():
-        application = Application.objects.filter(
-            session_key=session_key, status=Application.Status.DRAFT
+        application = ProjectApplication.objects.filter(
+            session_key=session_key, intake_status=ProjectApplication.IntakeStatus.DRAFT
         ).first()
         fields = payload["fields"]
         answers = payload.get("answers")
         if application is None:
             if payload["application_id"] is not None or answers is not None or payload["session_id"] is not None:
                 return STALE, 409
-            application, created = Application.objects.select_for_update().get_or_create(
-                session_key=session_key, status=Application.Status.DRAFT, defaults=fields,
+            application, created = ProjectApplication.objects.select_for_update().get_or_create(
+                session_key=session_key, intake_status=ProjectApplication.IntakeStatus.DRAFT, defaults=fields,
             )
             expected_id = None if created else application.pk
         else:
@@ -213,8 +213,8 @@ def run_review(session_key, payload, operation_key=None):
 
 @transaction.atomic
 def decide_revision(session_key, payload):
-    application = Application.objects.filter(
-        pk=payload["application_id"], session_key=session_key, status=Application.Status.DRAFT
+    application = ProjectApplication.objects.filter(
+        pk=payload["application_id"], session_key=session_key, intake_status=ProjectApplication.IntakeStatus.DRAFT
     ).first()
     if application is None:
         return {"error": "Черновик не найден."}, 404

@@ -5,7 +5,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .author_access import revision_scope
 from .forms import json_object, validated_fields
-from .models import Application
+from showcase.models import ProjectApplication
 from .profile_catalog import PROFILE_IDS, faculties
 from .profile_matching import latest_match, match_state, planned_seats, run_profile_match
 from .reviews import can_match_profiles
@@ -54,8 +54,8 @@ def apply_profile_plan(request):
     except ValidationError as error:
         return JsonResponse({"errors": error.message_dict}, status=400)
 
-    application = Application.objects.select_for_update().filter(
-        pk=payload["application_id"], session_key=owner_session_key(request), status=Application.Status.DRAFT,
+    application = ProjectApplication.objects.select_for_update().filter(
+        pk=payload["application_id"], session_key=owner_session_key(request), intake_status=ProjectApplication.IntakeStatus.DRAFT,
     ).first()
     if not application or not can_match_profiles(application, fields) or application.fields != fields:
         return JsonResponse({"error": "План относится к другой версии заявки."}, status=409)

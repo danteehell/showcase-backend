@@ -10,7 +10,7 @@ class ReviewCall(models.Model):
         SUCCESS = "success", "Успешно"
         ERROR = "error", "Ошибка"
 
-    application = models.ForeignKey("applications.Application", on_delete=models.CASCADE, related_name="llm_calls")
+    application = models.ForeignKey("showcase.ProjectApplication", on_delete=models.CASCADE, related_name="llm_calls")
     stage = models.CharField(max_length=24, default="review")
     status = models.CharField(max_length=12, choices=Status, default=Status.RUNNING)
     operation_key = models.UUIDField(default=uuid.uuid4)

@@ -3,8 +3,9 @@ from rest_framework import serializers
 from users.models import Partner, Specialty, User
 
 from django.db import transaction
-from projects.models import Project, ProjectPartner
 from .models import (
+    Project,
+    ProjectPartner,
     FilterCategory,
     FilterOption,
     ProjectApplication,
@@ -62,6 +63,16 @@ class ProjectApplicationSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+
+        # Preserve the original student API limits independently of intake fields.
+        extra_kwargs = {
+            "preliminary_budget": {"max_digits": 12},
+            "phone": {"max_length": 30},
+            "contact_email": {"max_length": 254},
+            "relevance": {"max_length": 1000},
+            "problem": {"max_length": 1000},
+            "tasks": {"max_length": 1000},
+        }
 
         read_only_fields = [
             "id",

@@ -360,7 +360,7 @@ def run():
             theme=random.choice(theme_options),
             campus=random.choice(campuses),
             difficulty=random.choice(difficulties),
-            partner=random.choice(partners),
+            is_published=True,
             curator=random.choice(curators),
             internship=random.choice([True, False]),
             spots_remaining=random.randint(1, 10),
@@ -378,6 +378,7 @@ def run():
             is_active=True,
         )
 
+        project.organizations.create(partner=random.choice(partners), role="partner")
         project.specialties.set(
             random.sample(specialties, k=random.randint(1, 3))
         )

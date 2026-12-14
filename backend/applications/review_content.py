@@ -2,13 +2,13 @@ import json
 
 from django.core.exceptions import ValidationError
 
-from .forms import validated_fields
-from .models import APPLICATION_FIELDS, Application
+from .forms import ApplicationFieldsForm, validated_fields
+from showcase.models import APPLICATION_FIELDS
 
 
 def application_text(fields):
     return "\n\n".join(
-        f"{Application._meta.get_field(name).verbose_name} ({name})\n{fields[name]}"
+        f"{ApplicationFieldsForm.base_fields[name].label} ({name})\n{fields[name]}"
         for name in APPLICATION_FIELDS if name in fields
     )
 

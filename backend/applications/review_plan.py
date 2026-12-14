@@ -4,8 +4,8 @@ from unfold.widgets import (
     UnfoldAdminIntegerFieldWidget, UnfoldAdminSelectWidget, UnfoldAdminSelectMultipleWidget,
 )
 
-from projects.models import Project
-from projects.service import apply_plan
+from showcase.models import ProjectApplication
+from showcase.catalog import apply_plan
 from users.models import Specialty
 
 from .approval import Action, Stage, decide, initial_parameters, last_decision_id
@@ -27,7 +27,7 @@ def quota_labels():
 class PlanForm(forms.Form):
     type = forms.ChoiceField(label="Тип", choices=type_choices, widget=UnfoldAdminSelectWidget)
     theme = forms.ChoiceField(label="Тематика", choices=theme_choices, widget=UnfoldAdminSelectWidget)
-    duration = forms.ChoiceField(label="Срок", choices=Project.Duration.choices, widget=UnfoldAdminSelectWidget)
+    duration = forms.ChoiceField(label="Срок", choices=ProjectApplication.Duration.choices, widget=UnfoldAdminSelectWidget)
     specialties = forms.ModelMultipleChoiceField(
         label="Направления участия", queryset=Specialty.objects.all(), widget=UnfoldAdminSelectMultipleWidget,
     )
@@ -37,7 +37,7 @@ class PlanForm(forms.Form):
     def __init__(self, version, data=None):
         self.version = version
         case = version.approval
-        project = case.application.project
+        project = case.application
         initial = {**initial_parameters(version), "duration": project.duration,
                    "specialties": list(project.specialties.values_list("pk", flat=True)), **case.agreed}
         super().__init__(data, initial=initial)
@@ -89,6 +89,6 @@ def confirm_plan(case, version, plan):
     case.direction = direction
     case.head = head
     case.agreed = plan
-    apply_plan(case.application.project, plan)
+    apply_plan(case.application, plan)
     return {key: {"before": previous.get(key), "after": value} for key, value in plan.items()
             if previous.get(key) != value}

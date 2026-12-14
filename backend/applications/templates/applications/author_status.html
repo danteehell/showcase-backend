@@ -11,7 +11,7 @@
 <body>
 <main class="card" style="max-width: 48rem; margin: 2rem auto">
     {% if approval %}
-        <h1>Заявка №{{ approval.application_id }}</h1>
+        <h1>Заявка №{{ approval.application.application_number }}</h1>
         <p>{{ application_title }}</p>
         <p>Версия {{ approval.number }} · {{ approval.get_stage_display }}</p>
         {% if decision %}

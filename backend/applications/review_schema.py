@@ -1,6 +1,6 @@
 from ai.contracts import required_object, strict_json_format
 
-from .models import APPLICATION_FIELDS
+from showcase.models import APPLICATION_FIELDS
 
 
 def editing_response_format(fields):

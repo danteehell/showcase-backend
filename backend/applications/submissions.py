@@ -5,7 +5,7 @@ from django.utils import timezone
 from .approval import Approval, Stage, record_submission
 from .intake import submission_details
 from .llm_operations import Status, expire_running_calls
-from .models import Application
+from showcase.models import ProjectApplication
 from .profile_catalog import ALLOCATION_IDS
 from .profile_matching import latest_match
 from .reviews import can_match_profiles
@@ -15,7 +15,7 @@ from .seat_allocation import allocation_state
 def submission_state(application):
     version = getattr(application, "submitted_version", None)
     return {
-        "application_number": version.approval.application_id if version else application.pk,
+        "application_number": version.approval.application.application_number if version else application.application_number,
         "application": {
             **application.as_draft(),
             "selected_profile_ids": application.selected_profile_ids,
@@ -32,7 +32,7 @@ def submit_application(session_key, application_id, match_id, fields, selected_p
         if revision is None:
             return {"error": "Откройте актуальную версию заявки."}, 409
 
-    application = Application.objects.select_for_update().filter(pk=application_id, session_key=session_key).first()
+    application = ProjectApplication.objects.select_for_update().filter(pk=application_id, session_key=session_key).first()
     if application is None:
         return {"error": "Заявка не найдена."}, 404
 
@@ -42,7 +42,7 @@ def submit_application(session_key, application_id, match_id, fields, selected_p
         return {"errors": error.message_dict}, 400
 
     quotas = details["quotas"]
-    if application.status == Application.Status.SUBMITTED_BY_AUTHOR and "profile_seats" not in application.details:
+    if application.intake_status == ProjectApplication.IntakeStatus.SUBMITTED_BY_AUTHOR and "profile_seats" not in application.details:
         if ALLOCATION_IDS.intersection(quotas):
             selected_profile_ids = sorted(int(key.removeprefix("profile:")) for key in quotas if key.startswith("profile:"))
     else:
@@ -53,7 +53,7 @@ def submit_application(session_key, application_id, match_id, fields, selected_p
         if quotas.keys() <= ALLOCATION_IDS | {"any"} or ALLOCATION_IDS.intersection(quotas):
             selected_profile_ids = sorted(allocation["profile_seats"])
 
-    if application.status == Application.Status.SUBMITTED_BY_AUTHOR:
+    if application.intake_status == ProjectApplication.IntakeStatus.SUBMITTED_BY_AUTHOR:
         if (
             application.fields == fields
             and application.selected_profile_ids == selected_profile_ids
@@ -82,10 +82,10 @@ def submit_application(session_key, application_id, match_id, fields, selected_p
 
     for name, value in fields.items():
         setattr(application, name, value)
-    application.status = Application.Status.SUBMITTED_BY_AUTHOR
+    application.intake_status = ProjectApplication.IntakeStatus.SUBMITTED_BY_AUTHOR
     application.selected_profile_ids = selected_profile_ids
     application.details = details
     application.submitted_at = timezone.now()
-    application.save(update_fields=[*fields, "status", "selected_profile_ids", "details", "submitted_at", "updated_at"])
+    application.save(update_fields=[*fields, "intake_status", "selected_profile_ids", "details", "submitted_at", "updated_at"])
     record_submission(application, revision=revision, author_reply=author_reply)
     return submission_state(application), 200

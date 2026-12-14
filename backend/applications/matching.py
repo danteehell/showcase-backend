@@ -3,8 +3,7 @@ from urllib.parse import urlsplit
 from django import forms
 from unfold.widgets import UnfoldAdminSelect2Widget
 
-from projects.models import ProjectPartner
-from projects.service import set_organizations
+from showcase.models import ProjectPartner
 from users.models import Partner, User
 from .models import ContactMatch, OrganizationMatch
 
@@ -60,7 +59,6 @@ class OrganizationForm(forms.Form):
             )
 
     def save(self, actor):
-        links = set()
         for index, row in enumerate(self.rows):
             selected = self.cleaned_data[f"org_{index}"]
             if selected == "new":
@@ -73,5 +71,3 @@ class OrganizationForm(forms.Form):
             OrganizationMatch.objects.create(
                 version=self.version, actor=actor, position=index, alias=row["company"], partner_id=partner_id,
             )
-            links.add((partner_id, row["kind"]))
-        set_organizations(self.version.approval.application.project, links)

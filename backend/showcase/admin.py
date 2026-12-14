@@ -20,8 +20,9 @@ from users.admin_permissions import (
     is_curator_user,
 )
 
-from projects.models import Project, ProjectPartner
 from .models import (
+    Project,
+    ProjectPartner,
     FilterCategory,
     FilterOption,
     ProjectApplication,
@@ -412,6 +413,7 @@ class ProjectApplicationAdmin(AdminOnlyMixin, ModelAdmin):
         return (
             super()
             .get_queryset(request)
+            .filter(intake_status__isnull=True)
             .select_related(
                 "applicant",
                 "applicant__student_profile__group",
@@ -1066,7 +1068,7 @@ def dashboard_callback(request, context):
                 [
                     _dashboard_item(
                         request,
-                        "projects.project",
+                        "showcase.project",
                         "Мои проекты",
                         "Проекты, закреплённые за вами",
                         "folder_open",
@@ -1096,7 +1098,7 @@ def dashboard_callback(request, context):
                 [
                     _dashboard_item(
                         request,
-                        "projects.project",
+                        "showcase.project",
                         "Проекты",
                         (
                             "Создание, редактирование "

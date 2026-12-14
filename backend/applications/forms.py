@@ -3,13 +3,16 @@ import json
 from django import forms
 from django.core.exceptions import ValidationError
 
-from .models import APPLICATION_FIELDS, Application
+from showcase.models import APPLICATION_FIELDS
 
 
-class ApplicationFieldsForm(forms.ModelForm):
-    class Meta:
-        model = Application
-        fields = APPLICATION_FIELDS
+class ApplicationFieldsForm(forms.Form):
+    title = forms.CharField(label="Название проекта", min_length=5, max_length=80)
+    relevance = forms.CharField(label="Актуальность", min_length=50, max_length=1500, widget=forms.Textarea)
+    problem = forms.CharField(label="Проблема", min_length=50, max_length=1500, widget=forms.Textarea)
+    goal = forms.CharField(label="Цель", min_length=50, max_length=1000, widget=forms.Textarea)
+    tasks = forms.CharField(label="Ключевые задачи", min_length=50, max_length=1500, widget=forms.Textarea)
+    result = forms.CharField(label="Ожидаемый продуктовый результат", min_length=50, max_length=1000, widget=forms.Textarea)
 
 
 def json_object(body):

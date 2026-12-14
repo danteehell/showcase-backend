@@ -44,12 +44,12 @@ class ApplicantForm(forms.Form):
 
 
 def type_choices():
-    from projects.catalog import options
+    from showcase.catalog import options
     return choices(*options("type").items())
 
 
 def theme_choices():
-    from projects.catalog import options
+    from showcase.catalog import options
     return choices(*options("theme").items())
 
 
