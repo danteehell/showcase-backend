@@ -1,7 +1,7 @@
 from django import forms
 from django.core.exceptions import ValidationError
 from unfold.widgets import (
-    UnfoldAdminSelect2Widget, UnfoldAdminIntegerFieldWidget, UnfoldAdminSelectWidget,
+    UnfoldAdminSelect2Widget, UnfoldAdminIntegerFieldWidget,
 )
 
 from showcase.models import ProjectApplication
@@ -35,9 +35,9 @@ def head_label(user):
 
 
 class PlanForm(forms.Form):
-    type = forms.ChoiceField(label="Тип", choices=type_choices, widget=UnfoldAdminSelectWidget)
-    theme = forms.ChoiceField(label="Тематика", choices=theme_choices, widget=UnfoldAdminSelectWidget)
-    duration = forms.ChoiceField(label="Срок", choices=ProjectApplication.Duration.choices, widget=UnfoldAdminSelectWidget)
+    type = forms.ChoiceField(label="Тип", choices=type_choices, widget=UnfoldAdminSelect2Widget)
+    theme = forms.ChoiceField(label="Тематика", choices=theme_choices, widget=UnfoldAdminSelect2Widget)
+    duration = forms.ChoiceField(label="Срок", choices=ProjectApplication.Duration.choices, widget=UnfoldAdminSelect2Widget)
     head = forms.ModelChoiceField(
         label="Руководитель направления", queryset=direction_heads().order_by("last_name", "first_name", "email"),
         empty_label="Выберите руководителя", widget=UnfoldAdminSelect2Widget,

@@ -100,6 +100,8 @@ class QueueTests(TestCase):
         self.assertLess(html.index('name="profile:1"'), html.index('id="decision"'))
         self.assertContains(page, 'name="profile:', count=60)
         self.assertContains(page, 'name="profile:1"', count=1)
+        for name in ("type", "theme", "duration"):
+            self.assertIn("unfold-admin-autocomplete", page.context["plan"][name].as_widget())
         groups = list(page.context["plan"].quota_groups())
         self.assertTrue(groups)
         self.assertFalse(any(group["expanded"] for group in groups))

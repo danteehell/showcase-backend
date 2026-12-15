@@ -27,10 +27,12 @@
         undo.hidden = false;
         edit.addEventListener("click", () => {
             toggle(true);
-            field.focus();
+            if (field.options) django.jQuery(field).select2("open");
+            else field.focus();
         });
         undo.addEventListener("click", () => {
             field.value = original;
+            if (field.options) django.jQuery(field).trigger("change.select2");
             field.dispatchEvent(new Event("input", {bubbles: true}));
             toggle(false);
             edit.focus();
