@@ -2,8 +2,8 @@
 {% load unfold static %}
 {% block extrahead %}{{ block.super }}{{ panel_media }}
 {% if plan or matches %}
-<link rel="stylesheet" href="{% static 'applications/approval-plan.css' %}?v=5">
-<script defer src="{% static 'applications/approval-plan.js' %}?v=5"></script>
+<link rel="stylesheet" href="{% static 'applications/approval-plan.css' %}?v=6">
+<script defer src="{% static 'applications/approval-plan.js' %}?v=6"></script>
 {% endif %}{% endblock %}
 {% block content %}
 <div class="flex flex-col gap-6">
@@ -15,6 +15,7 @@
     <details class="border border-base-200 rounded-default p-4 dark:border-base-800" {% if forloop.first %}open{% endif %}>
         <summary class="font-semibold cursor-pointer">Версия {{ version.number }} · {% if version.author_version_id %}Правки ЦПД{% elif version.number == 1 %}Исходная заявка{% else %}Доработка автора{% endif %} · {{ version.submitted_at }}</summary>
         {% if plan and forloop.first %}
+        <p class="mt-4 text-subtle">«Сохранить» применяет правку в этой форме. Чтобы записать изменения в историю, одобрите заявку до перезагрузки страницы.</p>
         <div id="project-parameters" class="mt-4 flex flex-wrap gap-4 text-primary-600 font-medium">
             <a href="#project-type">Тип, тематика и срок ↓</a>
             <a href="#team-quotas">Команда и квоты ↓</a>

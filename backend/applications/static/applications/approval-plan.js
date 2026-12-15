@@ -16,22 +16,35 @@
         const field = input.querySelector("input, select");
         const undo = input.querySelector("[data-undo]");
         const edit = view.querySelector("button");
-        const original = row.dataset.original;
-        const option = field.options && [...field.options].find(item => item.value === original);
-        row.querySelector("[data-display]").textContent = option?.text || original || "—";
+        let saved = row.dataset.original;
+        const option = field.options && [...field.options].find(item => item.value === saved);
+        row.querySelector("[data-display]").textContent = option?.text || saved || "—";
         function toggle(editing) {
             input.hidden = !editing;
             view.hidden = editing;
         }
         toggle(row.hasAttribute("data-changed") || field.getAttribute("aria-invalid") === "true");
-        undo.hidden = false;
+        function apply() {
+            if (!field.reportValidity()) return;
+            saved = field.value;
+            row.querySelector("[data-display]").textContent = field.selectedOptions?.[0]?.text || saved || "—";
+            toggle(false);
+            edit.focus();
+        }
+        input.querySelector("[data-apply]").addEventListener("click", apply);
+        field.addEventListener("keydown", event => {
+            if (event.key === "Enter" && !field.options) {
+                event.preventDefault();
+                apply();
+            }
+        });
         edit.addEventListener("click", () => {
             toggle(true);
             if (field.options) django.jQuery(field).select2("open");
             else field.focus();
         });
         undo.addEventListener("click", () => {
-            field.value = original;
+            field.value = saved;
             if (field.options) django.jQuery(field).trigger("change.select2");
             field.dispatchEvent(new Event("input", {bubbles: true}));
             toggle(false);

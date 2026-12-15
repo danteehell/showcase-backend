@@ -10,6 +10,9 @@
     </div>
     <div data-input>
         {{ field }}
-        <button type="button" hidden class="text-primary-600 mt-1" data-undo>Отмена</button>
+        <div class="flex flex-wrap items-center gap-2 mt-2">
+            <button type="button" class="bg-primary-600 text-white rounded-default px-2 py-1" data-apply>Сохранить</button>
+            <button type="button" class="text-primary-600" data-undo>Отмена</button>
+        </div>
     </div>
 </div>
