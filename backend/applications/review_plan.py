@@ -1,12 +1,12 @@
 from django import forms
 from django.core.exceptions import ValidationError
 from unfold.widgets import (
-    UnfoldAdminSelect2Widget, UnfoldAdminIntegerFieldWidget, UnfoldAdminSelectWidget, UnfoldAdminSelect2MultipleWidget,
+    UnfoldAdminSelect2Widget, UnfoldAdminIntegerFieldWidget, UnfoldAdminSelectWidget,
 )
 
 from showcase.models import ProjectApplication
 from showcase.catalog import apply_plan
-from users.models import Specialty, User
+from users.models import User
 
 from .approval import Action, Stage, decide, initial_parameters, last_decision_id
 from .intake import type_choices, theme_choices
@@ -38,9 +38,6 @@ class PlanForm(forms.Form):
     type = forms.ChoiceField(label="Тип", choices=type_choices, widget=UnfoldAdminSelectWidget)
     theme = forms.ChoiceField(label="Тематика", choices=theme_choices, widget=UnfoldAdminSelectWidget)
     duration = forms.ChoiceField(label="Срок", choices=ProjectApplication.Duration.choices, widget=UnfoldAdminSelectWidget)
-    specialties = forms.ModelMultipleChoiceField(
-        label="Направления участия", queryset=Specialty.objects.all(), widget=UnfoldAdminSelect2MultipleWidget,
-    )
     head = forms.ModelChoiceField(
         label="Руководитель направления", queryset=direction_heads().order_by("last_name", "first_name", "email"),
         empty_label="Выберите руководителя", widget=UnfoldAdminSelect2Widget,
@@ -51,9 +48,7 @@ class PlanForm(forms.Form):
     def __init__(self, version, data=None):
         self.version = version
         case = version.approval
-        project = case.application
-        initial = {**initial_parameters(version), "duration": project.duration,
-                   "specialties": list(project.specialties.values_list("pk", flat=True)), **case.agreed}
+        initial = {**initial_parameters(version), "duration": case.application.duration, **case.agreed}
         super().__init__(data, initial=initial)
         self.fields["head"].label_from_instance = head_label
         self.initial["head"] = case.head_id
@@ -94,7 +89,7 @@ class PlanForm(forms.Form):
             raise ValidationError("В справочнике отсутствует направление для выбранного профиля.")
         self.plan = {key: values[key] for key in ("type", "theme", "duration", "seats")}
         self.plan.update(head=values["head"].pk, quotas=quotas, profile_seats=result["profile_seats"],
-                         specialties=[item.pk for item in values["specialties"]])
+                         specialties=sorted({mapping[pk].pk for pk in result["profile_seats"]}))
         return values
 
     def save(self, actor):

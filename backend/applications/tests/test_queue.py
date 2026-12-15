@@ -102,6 +102,8 @@ class QueueTests(TestCase):
         self.assertTrue(groups)
         self.assertFalse(any(group["expanded"] for group in groups))
         self.assertNotContains(page, "Параметры проекта и квоты")
+        self.assertNotContains(page, 'name="specialties"')
+        self.assertNotContains(page, "Направления участия")
         response = self.client.post(self.url, {
             "operation": "applicant", "applicant": self.cpd.pk, "marker": marker,
         }, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
@@ -188,7 +190,7 @@ class QueueTests(TestCase):
                          {"partner", "customer"})
 
     def test_plan(self):
-        from users.models import Specialty
+        from users.models import Specialty, StudyProfile
         from .test_submission import valid_details
 
         self.version.details = valid_details()
@@ -197,10 +199,11 @@ class QueueTests(TestCase):
         self.client.post(self.url, {"operation": "applicant", "applicant": self.cpd.pk, "marker": marker})
         direction = Specialty.objects.first()
         data = {"marker": self.open_cpd(), "operation": "plan", "type": "initiative", "theme": "it",
-                "duration": "one_semester", "specialties": [direction.pk], "head": self.other.pk,
+                "duration": "one_semester", "head": self.other.pk,
                 "seats": 5, "any": 3, "profile:1": 1}
         self.assertContains(self.client.post(self.url, data), "Сумма квот")
-        data["any"] = 4
+        data["any"] = 2
+        data["specialty:ФИТ:09.03.01"] = 2
         blocked = self.client.post(self.url, data)
         self.assertContains(blocked, 'role="alert" class="text-red-600')
         self.assertContains(blocked, "Привяжите организацию", count=1)
@@ -217,6 +220,11 @@ class QueueTests(TestCase):
         self.assertEqual((self.case.stage, self.case.head), ("department", self.other))
         self.assertContains(self.client.get(self.url), "Инициативный · IT · 1 семестр")
         self.assertEqual(sum(self.case.agreed["profile_seats"].values()), 5)
+        expected = set(StudyProfile.objects.filter(
+            pk__in=list(self.case.agreed["profile_seats"])
+        ).values_list("specialty_id", flat=True))
+        self.assertEqual(self.case.agreed["specialties"], sorted(expected))
+        self.assertEqual(set(self.case.application.specialties.values_list("pk", flat=True)), expected)
         self.version.details["profile_seats"] = {"1": 1}
         self.version.save(update_fields=["details"])
         page = self.client.get(self.url)

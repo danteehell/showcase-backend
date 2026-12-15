@@ -63,7 +63,7 @@ def snapshot_sections(version, plan=None, matches=None):
         labels[f"profile:{profile['id']}"] = f"{profile['faculty']} · {profile['code']} · {profile['name']}"
     team = [("Планируемое количество участников проекта", details.get("team", {}).get("seats"))]
     if plan:
-        team = [(field.label, field) for field in (plan["specialties"], plan["seats"], plan["any"])]
+        team = [(field.label, field) for field in (plan["seats"], plan["any"])]
     else:
         team.extend((labels.get(key, key), count) for key, count in details.get("quotas", {}).items())
     yield "Проектная команда", team, plan, None
