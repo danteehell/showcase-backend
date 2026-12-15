@@ -60,8 +60,9 @@
     const forms = [...document.querySelectorAll("form[data-match]")];
     const buttons = document.querySelectorAll("form[data-match] button, #decision form button");
     for (const form of forms) {
-        const link = document.querySelector(`#decision a[href="#${form.id}"]`);
-        link?.addEventListener("click", () => {
+        const key = form.elements.operation.value;
+        const errorSelector = `#decision [data-match-error="${key}"]`;
+        document.querySelector(errorSelector)?.addEventListener("click", () => {
             form.closest("details").open = true;
         });
         const status = form.querySelector("[role=status]");
@@ -83,6 +84,13 @@
                     return;
                 }
                 if (!response.ok || !marker) throw new Error();
+                document.querySelectorAll("input[name=marker]").forEach(input => input.value = marker);
+                status.textContent = "Привязано";
+                for (const item of document.querySelectorAll(errorSelector)) {
+                    const list = item.parentElement;
+                    item.remove();
+                    if (!list.children.length) list.remove();
+                }
                 if (created) {
                     const org = select.name.startsWith("org_");
                     const title = org ? created.name + " · №" + created.id : created.name;
@@ -92,13 +100,6 @@
                         }
                     }
                     django.jQuery(select).trigger("change.select2");
-                }
-                document.querySelectorAll("input[name=marker]").forEach(input => input.value = marker);
-                status.textContent = "Привязано";
-                if (link?.isConnected) {
-                    const list = link.closest("ul");
-                    link.closest("li").remove();
-                    if (!list.children.length) list.remove();
                 }
             } catch {
                 status.textContent = "Не удалось подтвердить сохранение. Обновите карточку.";

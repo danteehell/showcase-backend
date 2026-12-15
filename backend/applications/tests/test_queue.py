@@ -207,6 +207,7 @@ class QueueTests(TestCase):
         blocked = self.client.post(self.url, data)
         self.assertContains(blocked, 'role="alert" class="text-red-600')
         self.assertContains(blocked, "Привяжите организацию", count=1)
+        self.assertContains(blocked, 'data-match-error="org_0"', count=1)
         self.assertContains(blocked, 'href="#match-org_0"')
         self.assertContains(blocked, 'id="match-org_0"')
         self.assertNotContains(blocked, 'href="#match-applicant"')

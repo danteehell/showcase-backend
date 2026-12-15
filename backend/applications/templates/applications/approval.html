@@ -3,7 +3,7 @@
 {% block extrahead %}{{ block.super }}{{ panel_media }}
 {% if plan or matches %}
 <link rel="stylesheet" href="{% static 'applications/approval-plan.css' %}">
-<script defer src="{% static 'applications/approval-plan.js' %}"></script>
+<script defer src="{% static 'applications/approval-plan.js' %}?v=2"></script>
 {% endif %}{% endblock %}
 {% block content %}
 <div class="flex flex-col gap-6">
@@ -110,7 +110,7 @@
         {% if form.errors %}
         <ul role="alert" class="text-red-600 dark:text-red-400">
             {% for error in form.non_field_errors.as_data %}
-            <li>
+            <li{% if error.code == "missing_match" %} data-match-error="{{ error.params.target }}"{% endif %}>
                 {% if error.code == "missing_match" %}
                 <a class="font-medium hover:underline" href="#match-{{ error.params.target }}">{{ error.messages.0 }} ↑</a>
                 {% else %}
