@@ -1,0 +1,11 @@
+{% extends "admin/submit_line.html" %}
+{% load unfold %}
+
+{% block submit-row %}
+    {{ block.super }}
+    {% if change and not is_popup and view_url %}
+        {% component "unfold/components/button.html" with href=view_url variant="default" class="w-full lg:w-auto" %}
+            Отмена
+        {% endcomponent %}
+    {% endif %}
+{% endblock %}

@@ -12,13 +12,6 @@
     {{ block.super }}
 {% endblock %}
 
-{% block form_before %}
-    {% if change and not project_preview %}
-        <div class="flex justify-end mb-4">
-            <a href="{{ view_url }}" class="text-primary-600 font-medium">Отменить изменения</a>
-        </div>
-    {% endif %}
-{% endblock %}
 
 {% block submit_buttons_bottom %}{% if not project_preview %}{{ block.super }}{% endif %}{% endblock %}
 

@@ -93,6 +93,9 @@ class ProjectIntegrationBaselineTests(APITestCase):
         self.assertNotContains(preview, 'name="_save"')
         edit = self.client.get(url, {"edit": "1"})
         self.assertNotContains(edit, 'aria-label="Редактировать"')
+        toolbar = edit.content.decode().split('id="submit-row"', 1)[1]
+        self.assertRegex(toolbar, rf'href="{url}"[^>]*>\s*Отмена\s*</a>')
+        self.assertNotContains(preview, "Отмена")
         self.assertContains(edit, 'name="title"')
         self.assertContains(edit, 'name="support_kinds"', count=8)
         self.assertNotContains(edit, 'name="internship"')
