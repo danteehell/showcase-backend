@@ -24,14 +24,18 @@ def missing_matches(version):
     contacts = list(version.contacts.order_by("-pk"))
     for target in contact_targets(version):
         if not current_contact(contacts, target):
-            yield "Привяжите заявителя." if target == ContactMatch.Target.APPLICANT else "Привяжите кандидата в руководители."
+            message = "Привяжите заявителя." if target == ContactMatch.Target.APPLICANT else "Привяжите кандидата в руководители."
+            yield forms.ValidationError(message, code="missing_match", params={"target": target.value})
     positions = set(version.organizations.values_list("position", flat=True))
     partners = version.details.get("partners", [])
     if not partners:
         yield "В заявке нет партнёра или заказчика."
     for index, partner in enumerate(partners):
         if index not in positions:
-            yield f"Привяжите организацию «{partner['company']}»."
+            yield forms.ValidationError(
+                "Привяжите организацию «%(company)s».", code="missing_match",
+                params={"company": partner["company"], "target": f"org_{index}"},
+            )
 
 
 def person_label(user):

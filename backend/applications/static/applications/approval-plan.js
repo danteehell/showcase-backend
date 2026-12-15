@@ -60,6 +60,10 @@
     const forms = [...document.querySelectorAll("form[data-match]")];
     const buttons = document.querySelectorAll("form[data-match] button, #decision form button");
     for (const form of forms) {
+        const link = document.querySelector(`#decision a[href="#${form.id}"]`);
+        link?.addEventListener("click", () => {
+            form.closest("details").open = true;
+        });
         const status = form.querySelector("[role=status]");
         const select = form.querySelector("select");
         django.jQuery(select).on("change", () => status.textContent = "Изменения не сохранены");
@@ -91,6 +95,11 @@
                 }
                 document.querySelectorAll("input[name=marker]").forEach(input => input.value = marker);
                 status.textContent = "Привязано";
+                if (link?.isConnected) {
+                    const list = link.closest("ul");
+                    link.closest("li").remove();
+                    if (!list.children.length) list.remove();
+                }
             } catch {
                 status.textContent = "Не удалось подтвердить сохранение. Обновите карточку.";
             } finally {

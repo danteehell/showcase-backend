@@ -109,7 +109,15 @@
         <input type="hidden" name="operation" value="{{ key }}">
         {% if form.errors %}
         <ul role="alert" class="text-red-600 dark:text-red-400">
-            {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+            {% for error in form.non_field_errors.as_data %}
+            <li>
+                {% if error.code == "missing_match" %}
+                <a class="font-medium hover:underline" href="#match-{{ error.params.target }}">{{ error.messages.0 }} ↑</a>
+                {% else %}
+                {{ error.messages.0 }}
+                {% endif %}
+            </li>
+            {% endfor %}
             {% for field in form %}
                 {% for error in field.errors %}
                 <li><a class="underline" href="#{{ field.id_for_label }}">{{ field.label }}</a> — {{ error }}</li>
