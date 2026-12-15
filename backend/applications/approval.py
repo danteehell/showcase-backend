@@ -9,6 +9,9 @@ from django.utils import timezone
 from .models import ApplicationVersion, Approval, ApprovalDecision
 from .intake import whole_rubles
 from showcase.models import ProjectApplication
+from showcase.project_creation import create_project_from_application
+from users.models import User
+from .matching import confirmed_matches
 from .reviews import can_match_profiles
 
 Stage = Approval.Stage
@@ -124,6 +127,19 @@ def last_decision_id(approval):
     ).order_by("-pk").values_list("pk", flat=True).first() or 0
 
 
+def create_approved_project(application, version):
+    people, partners = confirmed_matches(version)
+    mode = version.details.get("leader", {}).get("mode")
+    target = {"self": "applicant", "candidate": "leader"}.get(mode)
+    curator = User.objects.filter(pk=people.get(target), role=User.Roles.CURATOR, is_active=True).first()
+    organizations = []
+    for index, row in enumerate(version.details.get("partners", [])):
+        if index not in partners:
+            raise ValidationError("Верните заявку для сопоставления организаций.")
+        organizations.append((partners[index], row["kind"]))
+    return create_project_from_application(application, curator=curator, organizations=organizations)
+
+
 @transaction.atomic
 def decide(approval_id, user, expected_stage, expected_version, action, *,
            expected_decision_id, reason="", parameters=None, archive_email=""):
@@ -168,8 +184,9 @@ def decide(approval_id, user, expected_stage, expected_version, action, *,
                 item.rejection_reason_choice = item.RejectionReason.OTHER
                 item.rejection_reason_text = reason
             else:
+                item.project = create_approved_project(item, version)
                 item.status = item.Status.APPROVED
-            item.save(update_fields=["status", "rejection_reason_choice", "rejection_reason_text", "updated_at"])
+            item.save(update_fields=["project", "status", "rejection_reason_choice", "rejection_reason_text", "updated_at"])
         approval.save(update_fields=("number", "stage", "direction", "head", "agreed", "revision_draft"))
     else:
         raise ValidationError("Действие недоступно на этом этапе.")

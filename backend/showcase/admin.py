@@ -4,7 +4,7 @@ from django import forms
 from django.contrib import admin, messages
 
 from applications.snapshot import support_field
-from django.db.models import Count, Prefetch
+from django.db.models import Count, Prefetch, Q
 from django.urls import NoReverseMatch, reverse
 from django.utils.html import format_html, format_html_join
 
@@ -74,44 +74,6 @@ def student_admin_link(student):
         url,
         student.get_full_name() or student.email,
     )
-
-
-def create_project_from_application(application):
-    project = Project.objects.create(
-        is_published=True,
-        title=application.title,
-        short_description=application.short_description,
-        relevance=application.relevance,
-        problem=application.problem,
-        goal=application.goal,
-        tasks=application.tasks,
-        expected_result=application.expected_result,
-        type=application.type,
-        theme=application.theme,
-        duration=application.duration,
-        first_name=application.first_name,
-        workplace=application.workplace,
-        contact_email=application.contact_email,
-        phone=application.phone,
-        mag_profile=application.mag_profile,
-        telegram_profile=application.telegram_profile,
-        preliminary_budget=application.preliminary_budget,
-        spots_remaining=0,
-        is_active=True,
-    )
-
-    project.specialties.set(
-        application.specialties.all()
-    )
-
-    if application.tasks and application.tasks.strip():
-        ProjectListItem.objects.create(
-            project=project,
-            type="tasks",
-            text=application.tasks,
-        )
-
-    return project
 
 
 class ProjectListItemInline(TabularInline):
@@ -706,7 +668,6 @@ class ProjectAdmin(ModelAdmin):
         queryset = (
             super()
             .get_queryset(request)
-            .filter(is_published=True)
             .select_related(
                 "type",
                 "theme",
@@ -732,10 +693,12 @@ class ProjectAdmin(ModelAdmin):
             )
         )
 
-        if is_curator_user(request):
-            queryset = queryset.filter(
-                curator=request.user
-            )
+        if is_admin_user(request):
+            queryset = queryset.filter(Q(is_published=True) | Q(application__approval__stage="approved"))
+        elif is_curator_user(request):
+            queryset = queryset.filter(is_published=True, curator=request.user)
+        else:
+            return queryset.none()
 
         return queryset
 

@@ -9,6 +9,9 @@
 <div class="flex flex-col gap-6">
     <div class="flex items-center justify-between gap-3">
         <a class="text-primary-600" href="{% url 'admin:applications_approval_changelist' %}">← Входящие заявки</a>
+        {% if approval.application.project_id and request.user.is_admin %}
+        <a class="text-primary-600 font-medium" href="{% url 'admin:showcase_project_change' approval.application.project_id %}">Открыть проект №{{ approval.application.project_id }} →</a>
+        {% endif %}
         {% if actions %}<a class="text-primary-600 font-medium" href="#decision">Перейти к решению ↓</a>{% endif %}
     </div>
     {% for version in versions %}

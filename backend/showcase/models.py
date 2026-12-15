@@ -426,12 +426,13 @@ class Project(models.Model):
         verbose_name="Место работы",
     )
     contact_email = models.EmailField(
+        max_length=320,
         blank=True,
         default="",
         verbose_name="Электронная почта",
     )
     phone = models.CharField(
-        max_length=30,
+        max_length=40,
         blank=True,
         default="",
         verbose_name="Телефон",

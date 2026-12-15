@@ -3,7 +3,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from users.models import User
-from showcase.models import ProjectApplication
+from showcase.models import Project, ProjectApplication
 from applications.models import Approval, ApplicationVersion, ApprovalDecision
 
 
@@ -340,6 +340,14 @@ class QueueTests(TestCase):
         self.assertEqual(self.decision(self.other, "approve").status_code, 302)
 
         self.assertEqual(approved.decisions.count(), 2)
+        self.assertFalse(Project.objects.exists())
+        self.assertEqual(self.decision(self.rector, "approve").status_code, 302)
+        project = self.case.application.project
+        self.assertEqual(set(project.specialties.values_list("pk", flat=True)), expected)
+        self.assertEqual(project.type, self.case.application.type)
+        self.assertEqual(project.organizations.get().role, "partner")
+        self.assertTrue(project.internship)
+        self.assertIsNone(project.curator)
 
     def test_versions_follow_content_not_routing(self):
         from .test_submission import valid_details
@@ -411,6 +419,13 @@ class QueueTests(TestCase):
         self.assertEqual(self.case.stage, "rejected")
 
     def test_rector(self):
+        app = self.case.application
+        app.tasks = "Подготовить прототип"
+        app.preliminary_budget = 1200
+        app.save()
+        self.version.details = {"leader": {"mode": "candidate"}}
+        self.version.save()
+        self.version.contacts.create(actor=self.cpd, target="leader", leader=self.curator)
         self.decision(self.head, "approve")
         self.assertEqual(self.decision(self.rector, "approve").status_code, 302)
         self.assertEqual(self.case.stage, "approved")
@@ -419,7 +434,19 @@ class QueueTests(TestCase):
         self.assertTrue(decision.created_at)
         self.case.application.refresh_from_db()
         self.assertEqual(self.case.application.status, "approved")
-        self.assertIsNone(self.case.application.project_id)
+        project = self.case.application.project
+        self.assertEqual(project.curator, self.curator)
+        self.assertEqual(project.title, app.title)
+        self.assertEqual(project.list_items.get().text, app.tasks)
+        self.assertEqual(project.preliminary_budget, 1200)
+        self.assertFalse(project.is_active or project.is_published or project.spots_remaining)
+        self.assertFalse(Project.objects.published().exists())
+        self.assertEqual(self.client.post(self.url, {"operation": "decision", "action": "approve"}).status_code, 403)
+        self.assertEqual(Project.objects.count(), 1)
+        self.client.force_login(self.cpd)
+        self.assertContains(self.client.get(self.url), f"Открыть проект №{project.pk}")
+        self.assertContains(self.client.get(reverse("admin:showcase_project_changelist")), app.title)
+        self.assertEqual(self.client.get(reverse("admin:showcase_project_change", args=[project.pk])).status_code, 200)
 
     def test_rector_return_and_stale_post(self):
         self.decision(self.head, "approve")
@@ -430,5 +457,6 @@ class QueueTests(TestCase):
         self.assertEqual(self.client.post(self.url, stale).status_code, 409)
         self.decision(self.head, "approve")
         self.decision(self.rector, "reject", reason="Причина", confirm="on")
+        self.assertFalse(Project.objects.exists())
         self.assertEqual(self.case.stage, "rejected")
         self.assertEqual(self.version.decisions.count(), 4)
