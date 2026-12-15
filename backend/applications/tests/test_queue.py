@@ -233,6 +233,7 @@ class QueueTests(TestCase):
         self.assertEqual(self.case.versions.count(), 2)
         page = self.client.get(self.url)
         self.assertNotContains(page, "Согласованный план")
+        self.assertNotContains(page, "Руководитель направления ·")
         self.assertContains(page, "Правки ЦПД")
         self.assertContains(page, "Исходная заявка")
         self.assertContains(page, "История версии", count=2)

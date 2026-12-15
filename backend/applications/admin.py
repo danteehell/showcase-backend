@@ -130,7 +130,7 @@ class ApprovalAdmin(ModelAdmin):
             **self.admin_site.each_context(request),
             "title": f"Заявка №{approval.application.application_number} · {approval.get_stage_display()}",
             "opts": self.model._meta,
-            "approval": approval, "resend": resend, "assigned_head": self.assigned_head(approval),
+            "approval": approval, "resend": resend,
             "matches": matches, "actions": actions, "selected": selected, "plan": plan,
             "panel_media": sum((form.media for _, _, form in panels), Media()),
             "versions": versions, "panels": panels, "marker": marker,

@@ -14,7 +14,6 @@
     {% for version in versions %}
     <details class="border border-base-200 rounded-default p-4 dark:border-base-800" {% if forloop.first %}open{% endif %}>
         <summary class="font-semibold cursor-pointer">Версия {{ version.number }} · {% if version.author_version_id %}Правки ЦПД{% elif version.number == 1 %}Исходная заявка{% else %}Доработка автора{% endif %} · {{ version.submitted_at }}</summary>
-        {% if forloop.first and assigned_head %}<p class="mt-4">Руководитель направления · {{ assigned_head }}</p>{% endif %}
         {% if plan and forloop.first %}
         <div id="project-parameters" class="mt-4 flex flex-wrap gap-4 text-primary-600 font-medium">
             <a href="#id_type">Тип, тематика и срок ↓</a>
