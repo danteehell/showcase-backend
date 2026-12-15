@@ -153,6 +153,18 @@ class QueueTests(TestCase):
         }
         self.version.save()
         self.open_cpd()
+        def check_prompts(page, selected):
+            for key, _, form in page.context["panels"]:
+                if not hasattr(form, "confirmed"):
+                    continue
+                field = form[key]
+                self.assertNotIn("data-placeholder", field.as_widget())
+                first = next(iter(field)).data
+                self.assertEqual(first["value"], "")
+                self.assertTrue(first["attrs"]["disabled"])
+                self.assertEqual(first["selected"], selected)
+
+        check_prompts(self.client.get(self.url), selected=True)
         page = self.client.get(self.url, {"decision": "approve"})
         self.assertContains(page, "Ректорат · " + self.rector.email)
         self.assertContains(page, "Орлов Илья · Руководитель направления · " + self.head.email)
@@ -164,7 +176,9 @@ class QueueTests(TestCase):
         self.assertFalse(list(missing_matches(self.version)))
         self.assertEqual(self.version.contacts.get(target="leader").leader, self.head)
         self.assertEqual(self.version.contacts.get(target="applicant").applicant, self.cpd)
-        forms = {key: form for key, _, form in self.client.get(self.url, {"decision": "approve"}).context["panels"]}
+        page = self.client.get(self.url, {"decision": "approve"})
+        check_prompts(page, selected=False)
+        forms = {key: form for key, _, form in page.context["panels"]}
         self.assertEqual(forms["leader"]["leader"].value(), self.head.pk)
         self.assertEqual(forms["applicant"]["applicant"].value(), self.cpd.pk)
         self.assertTrue(all(forms[k].confirmed for k in ("leader", "applicant", "org_0", "org_1")))
@@ -180,7 +194,6 @@ class QueueTests(TestCase):
         self.version.save()
         data = {"operation": "org_0", "marker": self.open_cpd(), "org_0": partner.pk, "org_1": partner.pk}
         page = self.client.get(self.url)
-        self.assertContains(page, 'data-placeholder="Выберите организацию"', count=2)
         self.assertContains(page, '<option value="" disabled selected>Выберите организацию</option>', html=True, count=2)
         response = self.client.post(self.url, {**data, "org_0": ""}, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
         self.assertEqual(response.status_code, 400)

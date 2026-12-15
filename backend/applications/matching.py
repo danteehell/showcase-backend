@@ -72,6 +72,14 @@ def matching_panels(version):
             )
 
 
+class MatchingSelect(UnfoldAdminSelect2Widget):
+    def create_option(self, name, value, *args, **kwargs):
+        option = super().create_option(name, value, *args, **kwargs)
+        if value == "":
+            option["attrs"]["disabled"] = True
+        return option
+
+
 class ContactForm(forms.Form):
     def __init__(self, version, data=None, *, target, choices, initial):
         super().__init__(data)
@@ -81,7 +89,7 @@ class ContactForm(forms.Form):
         self.confirmed = bool(initial)
         self.fields[target] = forms.ChoiceField(
             label="Учётная запись",
-            choices=choices, widget=UnfoldAdminSelect2Widget, initial=initial,
+            choices=choices, widget=MatchingSelect, initial=initial,
         )
 
     def save(self, actor):
@@ -117,14 +125,6 @@ class ContactForm(forms.Form):
         return created
 
 
-class OrganizationSelect(UnfoldAdminSelect2Widget):
-    def create_option(self, name, value, *args, **kwargs):
-        option = super().create_option(name, value, *args, **kwargs)
-        if value == "":
-            option["attrs"]["disabled"] = True
-        return option
-
-
 class OrganizationForm(forms.Form):
     def __init__(self, version, data=None, *, index, partners, aliases, initial):
         super().__init__(data)
@@ -148,7 +148,7 @@ class OrganizationForm(forms.Form):
             choices.append((str(partner.pk), f"Возможное совпадение · {title}" if match else title))
         self.fields[f"org_{index}"] = forms.ChoiceField(
             label="Организация", choices=choices, initial=initial,
-            widget=OrganizationSelect(attrs={"data-placeholder": placeholder}),
+            widget=MatchingSelect,
         )
 
     def save(self, actor):
