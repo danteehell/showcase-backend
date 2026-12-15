@@ -93,6 +93,7 @@ class QueueTests(TestCase):
         marker = self.open_cpd()
         page = self.client.get(self.url, {"decision": "approve"})
         html = page.content.decode()
+        self.assertContains(page, 'href="?decision=approve#decision"')
         self.assertLess(html.index('name="type"'), html.index('id="decision"'))
         self.assertLess(html.index('name="profile:1"'), html.index('id="decision"'))
         self.assertContains(page, 'name="profile:', count=60)
@@ -135,7 +136,7 @@ class QueueTests(TestCase):
         self.assertIsNone(ProjectApplication.objects.get().applicant)
 
     def test_independent_contact_decisions(self):
-        from applications.matching import matching_complete
+        from applications.matching import missing_matches
 
         self.head.last_name = "Орлов"
         self.head.first_name = "Илья"
@@ -152,10 +153,10 @@ class QueueTests(TestCase):
         self.assertContains(page, "Орлов Илья · Руководитель направления · " + self.head.email)
         self.assertNotContains(page, f"{self.cpd.email} · {self.cpd.email}")
         for key, value in [("leader", self.head.pk), ("applicant", self.cpd.pk), ("org_0", "new"), ("org_1", "new")]:
-            self.assertFalse(matching_complete(self.version))
+            self.assertTrue(list(missing_matches(self.version)))
             response = self.client.post(self.url, {"operation": key, key: value, "marker": self.open_cpd()})
             self.assertEqual(response.status_code, 302)
-        self.assertTrue(matching_complete(self.version))
+        self.assertFalse(list(missing_matches(self.version)))
         self.assertEqual(self.version.contacts.get(target="leader").leader, self.head)
         self.assertEqual(self.version.contacts.get(target="applicant").applicant, self.cpd)
         forms = {key: form for key, _, form in self.client.get(self.url, {"decision": "approve"}).context["panels"]}
@@ -191,13 +192,18 @@ class QueueTests(TestCase):
         self.version.save()
         marker = self.open_cpd()
         self.client.post(self.url, {"operation": "applicant", "applicant": self.cpd.pk, "marker": marker})
-        self.client.post(self.url, {"operation": "org_0", "marker": self.open_cpd(), "org_0": "new"})
         direction = Specialty.objects.first()
         data = {"marker": self.open_cpd(), "operation": "plan", "type": "initiative", "theme": "it",
                 "duration": "one_semester", "specialties": [direction.pk], "head": self.other.pk,
                 "seats": 5, "any": 3, "profile:1": 1}
         self.assertContains(self.client.post(self.url, data), "Сумма квот")
         data["any"] = 4
+        blocked = self.client.post(self.url, data)
+        self.assertContains(blocked, 'role="alert" class="text-red-600')
+        self.assertContains(blocked, "Привяжите организацию", count=1)
+        self.assertNotContains(blocked, "Проверьте параметры проекта")
+        self.client.post(self.url, {"operation": "org_0", "marker": self.open_cpd(), "org_0": "new"})
+        data["marker"] = self.open_cpd()
         direction.head = self.head
         direction.save()
         for invalid in (self.curator, self.rector, self.cpd):

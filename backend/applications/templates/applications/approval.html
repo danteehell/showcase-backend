@@ -29,7 +29,7 @@
                 {% for label, value in rows %}
                 <div class="form-row field-line flex flex-col px-3 py-2.5 min-h-[59px] border-b border-dashed border-base-200 dark:border-base-800 last:border-b-0 lg:flex-row lg:items-center">
                     <dt class="font-semibold text-important lg:w-56 lg:min-w-56 lg:self-start lg:py-2 pe-3">{% if value.id_for_label %}<label for="{{ value.id_for_label }}">{{ label }}</label>{% else %}{{ label }}{% endif %}</dt>
-                    <dd class="readonly flex-1 min-w-0 max-w-2xl break-words {% if label != "Варианты поддержки" %}whitespace-pre-line{% endif %}">{% if value.id_for_label %}{{ value }}{{ value.errors }}{% elif value == None or value == "" %}—{% else %}{{ value }}{% endif %}</dd>
+                    <dd class="readonly flex-1 min-w-0 max-w-2xl break-words {% if label != "Варианты поддержки" %}whitespace-pre-line{% endif %}">{% if value.id_for_label %}{{ value }}{% for error in value.errors %}<span class="text-red-600 dark:text-red-400 errorlist">{{ error }}</span>{% endfor %}{% elif value == None or value == "" %}—{% else %}{{ value }}{% endif %}</dd>
                 </div>
                 {% endfor %}
                 {% for field in match_form %}
@@ -91,7 +91,7 @@
         <h2 class="font-semibold text-important text-lg">Решение</h2>
         <nav aria-label="Выбор решения" class="flex flex-wrap gap-2">
             {% for action in actions %}
-            <a href="?decision={{ action.value }}#{% if action.value == "approve" and approval.stage == "cpd" %}id_type{% else %}decision{% endif %}" {% if action == selected %}aria-current="true"{% endif %}
+            <a href="?decision={{ action.value }}#decision" {% if action == selected %}aria-current="true"{% endif %}
                class="border rounded-default font-medium px-3 py-2 {% if action == selected %}bg-primary-600 border-primary-600 text-white{% else %}border-base-200 dark:border-base-700 text-important hover:bg-base-100 dark:hover:bg-base-800{% endif %}">{{ action.label }}</a>
             {% endfor %}
         </nav>
@@ -107,25 +107,30 @@
         {% csrf_token %}
         <input type="hidden" name="marker" value="{{ marker }}">
         <input type="hidden" name="operation" value="{{ key }}">
+        {% if form.errors %}
+        <ul role="alert" class="text-red-600 dark:text-red-400">
+            {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+            {% for field in form %}
+                {% for error in field.errors %}
+                <li><a class="underline" href="#{{ field.id_for_label }}">{{ field.label }}</a> — {{ error }}</li>
+                {% endfor %}
+            {% endfor %}
+        </ul>
+        {% endif %}
         {% if key == "plan" %}
-        {{ form.non_field_errors }}
-        {% if form.errors %}<p role="alert" class="text-red-600">Проверьте параметры проекта, квоты и выбор руководителя.</p>{% endif %}
         <div class="flex flex-col gap-2">
-            {{ form.head.label_tag }}{{ form.head }}{{ form.head.errors }}
+            {{ form.head.label_tag }}{{ form.head }}
         </div>
         {% elif key == "decision" %}
-        {{ form.non_field_errors }}
         {{ form.action }}
         {% if form.reason %}
         <div class="flex flex-col gap-2">
             {{ form.reason.label_tag }}
             {{ form.reason }}
-            {{ form.reason.errors }}
         </div>
         {% endif %}
         {% if form.confirm %}
         <div class="flex items-center gap-2">{{ form.confirm }}{{ form.confirm.label_tag }}</div>
-        {{ form.confirm.errors }}
         {% endif %}
         {% endif %}
         <div class="flex items-center gap-3">

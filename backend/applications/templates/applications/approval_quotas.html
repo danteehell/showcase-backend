@@ -16,12 +16,12 @@
         <div data-specialty>
             <div class="quota-line font-medium bg-base-100 dark:bg-white/[.02]">
                 <label for="{{ specialty.field.id_for_label }}">{{ specialty.code }} · {{ specialty.name }}</label>
-                {{ specialty.field }}{{ specialty.field.errors }}
+                {{ specialty.field }}{% for error in specialty.field.errors %}<span class="text-red-600 dark:text-red-400 errorlist">{{ error }}</span>{% endfor %}
             </div>
             {% for profile in specialty.profiles %}
             <div class="quota-line border-b border-dashed border-base-200 dark:border-base-800 last:border-b-0" data-profile>
                 <label for="{{ profile.field.id_for_label }}">{{ profile.name }}</label>
-                {{ profile.field }}{{ profile.field.errors }}
+                {{ profile.field }}{% for error in profile.field.errors %}<span class="text-red-600 dark:text-red-400 errorlist">{{ error }}</span>{% endfor %}
             </div>
             {% endfor %}
         </div>

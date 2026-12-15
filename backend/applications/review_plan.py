@@ -10,7 +10,7 @@ from users.models import Specialty, User
 
 from .approval import Action, Stage, decide, initial_parameters, last_decision_id
 from .intake import type_choices, theme_choices
-from .matching import matching_complete
+from .matching import missing_matches
 from .profile_catalog import faculties_with_specialties, specialty_map
 from .seat_allocation import allocation_state
 
@@ -104,8 +104,8 @@ class PlanForm(forms.Form):
 
 
 def confirm_plan(case, version, plan):
-    if not matching_complete(version):
-        raise ValidationError("Подтвердите сопоставления людей и организаций.")
+    if missing := list(missing_matches(version)):
+        raise ValidationError(missing)
     head = direction_heads().select_for_update().filter(pk=plan["head"]).first()
     if not head:
         raise ValidationError("Выберите действующего руководителя направления.")
