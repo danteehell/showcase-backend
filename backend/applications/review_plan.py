@@ -74,7 +74,7 @@ class PlanForm(forms.Form):
                 for row in (specialty, *specialty["profiles"]):
                     field = self[row["quota_id"]]
                     row["field"] = field
-                    if field.errors or field.value() not in (None, "", 0, "0"):
+                    if field.errors:
                         expanded = True
             faculty["expanded"] = expanded
             yield faculty

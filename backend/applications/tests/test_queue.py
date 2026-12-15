@@ -98,6 +98,9 @@ class QueueTests(TestCase):
         self.assertLess(html.index('name="profile:1"'), html.index('id="decision"'))
         self.assertContains(page, 'name="profile:', count=60)
         self.assertContains(page, 'name="profile:1"', count=1)
+        groups = list(page.context["plan"].quota_groups())
+        self.assertTrue(groups)
+        self.assertFalse(any(group["expanded"] for group in groups))
         self.assertNotContains(page, "Параметры проекта и квоты")
         response = self.client.post(self.url, {
             "operation": "applicant", "applicant": self.cpd.pk, "marker": marker,
