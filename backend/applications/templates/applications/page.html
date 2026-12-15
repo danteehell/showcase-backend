@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="{% static 'applications/page.css' %}?v=11">
     <link rel="stylesheet" href="{% static 'applications/editor.css' %}?v=9">
     <link rel="stylesheet" href="{% static 'applications/profiles.css' %}?v=6">
-    <script type="module" src="{% static 'applications/page.js' %}?v=20"></script>
+    <script type="module" src="{% static 'applications/page.js' %}?v=21"></script>
 </head>
 <body>
     <div class="page">
@@ -37,6 +37,7 @@
                   {% if revision.revision_draft_id %}data-revision-draft="{{ revision.revision_draft_id }}-{{ revision.number }}"
                   {% else %}data-revision-prepare-url="{% url 'author_prepare_revision' revision.pk %}"{% endif %}
                   {% endif %}
+                  data-token-url="{% url 'form_token' %}"
                   data-draft-url="{% url 'draft' %}"
                   data-intake-url="{% url 'save_intake' %}"
                   data-review-url="{% url 'review' %}"

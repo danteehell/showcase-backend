@@ -4,6 +4,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import JsonResponse
+from django.middleware.csrf import get_token
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
@@ -29,6 +30,16 @@ def owner_session_key(request):
         request.session.create()
     request.session["guest_draft_key"] = request.session.session_key
     return request.session.session_key
+
+
+@never_cache
+@require_GET
+def form_token(request):
+    # Login rotates the CSRF token but retains the guest's form session.
+    storage = request.headers.get("X-Form-Storage")
+    if not storage or storage != request.session.get("form_storage"):
+        return JsonResponse({"error": "Сеанс изменился. Скопируйте введённые данные перед обновлением страницы."}, status=403)
+    return JsonResponse({"token": get_token(request)})
 
 
 @never_cache

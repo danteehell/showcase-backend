@@ -182,6 +182,33 @@ class DraftAndReviewTests(TestCase):
         self.assertEqual(retry.status_code, 200, retry.content)
         self.assertEqual(retry.json()["status"], "success")
 
+    def test_form_token_after_login_and_logout(self):
+        from users.models import User
+
+        browser = Client(enforce_csrf_checks=True)
+        browser.get("/")
+        storage = browser.session["form_storage"]
+        old_token = browser.cookies["csrftoken"].value
+        user = User.objects.create_user(email="login@example.test", password="test-password", role="admin")
+        login = browser.post("/admin/login/", {"username": user.email, "password": "test-password"},
+                             HTTP_X_CSRFTOKEN=old_token)
+        self.assertEqual(login.status_code, 302)
+
+        def save(token):
+            return browser.post("/api/draft/details/", {"details": {}}, content_type="application/json",
+                                HTTP_X_CSRFTOKEN=token)
+
+        self.assertEqual(save(old_token).status_code, 403)
+        url = "/api/draft/form-token/"
+        refreshed = browser.get(url, HTTP_X_FORM_STORAGE=storage)
+        self.assertEqual(refreshed.status_code, 200)
+        token = refreshed.json()["token"]
+        self.assertEqual(save(token).status_code, 200)
+        self.assertEqual(self.review(valid_fields(), browser=browser, HTTP_X_CSRFTOKEN=token).status_code, 200)
+        browser.logout()
+        browser.get("/")
+        self.assertEqual(browser.get(url, HTTP_X_FORM_STORAGE=storage).status_code, 403)
+
     def test_browser_uses_csrf_cookie_from_empty_draft(self):
         browser = Client(enforce_csrf_checks=True)
         browser.get("/api/draft/")

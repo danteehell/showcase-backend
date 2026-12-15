@@ -6,6 +6,7 @@ from . import profile_views, views
 from .ownership import choose
 
 urlpatterns = [
+    path("draft/form-token/", views.form_token, name="form_token"),
     path("draft/choose/<int:pk>/", choose, name="choose_draft"),
     path("draft/", views.draft, name="draft"),
     path("draft/details/", views.save_intake, name="save_intake"),

@@ -1,4 +1,4 @@
-import {newOperationKey, RequestError, request, runOperation} from "./api.js?v=2";
+import {newOperationKey, RequestError, request, runOperation} from "./api.js?v=3";
 import {editingQueue} from "./editing.js?v=8";
 import {applicationFields, sameFields} from "./fields.js";
 import {intakeForm} from "./intake.js?v=4";
@@ -8,7 +8,6 @@ import {readDraft, saveDraft} from "./storage.js?v=3";
 const form = document.getElementById("application-form");
 const editor = applicationFields(form);
 const fieldsContainer = document.getElementById("application-fields");
-const csrfToken = form.elements.csrfmiddlewaretoken.value;
 const reviewButton = document.getElementById("review-button");
 const nextStep = document.getElementById("next-step");
 const descriptionStep = document.getElementById("description-step");
@@ -49,7 +48,7 @@ async function flushIntake() {
     intakeSave = request(form.dataset.intakeUrl, {
         application_id: draft.application?.id ?? null,
         details,
-    }, csrfToken).then(({data}) => {
+    }).then(({data}) => {
         if (!draft.application) {
             draft.application = data.application;
             persist({applicationId: draft.application.id});
@@ -61,7 +60,7 @@ async function flushIntake() {
             intakeStatus.textContent = "Черновик сохранён.";
         }
     }).catch(error => {
-        intakeStatus.textContent = "Не удалось сохранить дополнительные сведения.";
+        intakeStatus.textContent = error.status === 403 ? error.message : "Не удалось сохранить дополнительные сведения.";
         throw error;
     });
 
@@ -245,7 +244,7 @@ function syncServerFields() {
 async function runEditor(payload) {
     let operationKey = newOperationKey();
     try {
-        await runOperation(form.dataset.reviewUrl, payload, csrfToken,
+        await runOperation(form.dataset.reviewUrl, payload,
             () => operationKey, value => { operationKey = value; });
     } catch (error) {
         await refreshDraft();
@@ -258,7 +257,7 @@ async function runEditor(payload) {
 
 async function decide(field, action) {
     try {
-        const {data} = await request(form.dataset.decisionUrl, {...versionedFields(), field, action}, csrfToken);
+        const {data} = await request(form.dataset.decisionUrl, {...versionedFields(), field, action});
         draft = {...draft, ...data, profile_match: null};
         syncServerFields();
     } catch (error) {
@@ -279,7 +278,7 @@ async function matchProfiles(replace) {
     let plan;
     try {
         plan = await runOperation(
-            form.dataset.matchUrl, {...fields, seats}, csrfToken,
+            form.dataset.matchUrl, {...fields, seats},
             () => local.operation.key,
             key => persist({operation: {...local.operation, key}}),
         );
@@ -301,7 +300,7 @@ async function matchProfiles(replace) {
         fields,
         expected_quotas: expectedQuotas,
         replace,
-    }, csrfToken);
+    });
     draft = {...draft, ...data, profile_match: {...plan, applied: true, quotas: data.application.details.quotas}};
     intake.write(data.application.details);
     persist({details: intake.read(), detailsDirty: false, pendingSubmission: null});
@@ -354,7 +353,7 @@ function showConfirmation(id) {
 async function submitPending(payload) {
     persist({pendingSubmission: payload});
     try {
-        const {data} = await request(form.dataset.submitUrl, payload, csrfToken);
+        const {data} = await request(form.dataset.submitUrl, payload);
         local = {};
         persist({submittedId: data.application_number});
         showConfirmation(data.application_number);
@@ -369,7 +368,7 @@ async function submitPending(payload) {
 async function initialize() {
     if (form.dataset.revisionPrepareUrl) {
         try {
-            await request(form.dataset.revisionPrepareUrl, {}, csrfToken);
+            await request(form.dataset.revisionPrepareUrl, {});
             window.location.reload();
         } catch (error) {
             showError(error.message);
@@ -433,7 +432,7 @@ cancelButton.addEventListener("click", () => {
         clearTimeout(intakeTimer);
         if (intakeSave) await intakeSave.catch(() => {});
         const url = form.dataset.cancelUrl.replace("/0/", `/${draft.application.id}/`);
-        await request(url, {}, csrfToken);
+        await request(url, {});
         draft = {};
         local = {};
         saveDraft(local);
