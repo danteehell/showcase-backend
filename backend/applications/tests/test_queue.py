@@ -311,7 +311,9 @@ class QueueTests(TestCase):
         self.decision(self.other, "return", reason="Срок")
         self.client.force_login(self.cpd)
         returned = self.client.get(self.url)
-        self.assertContains(returned, 'aria-label="Изменить — Тип проекта"', count=1)
+        self.assertNotContains(returned, "data-plan-field")
+        for field in ("type", "theme", "duration", "seats", "any"):
+            self.assertContains(returned, f'name="{field}"', count=1)
         self.assertContains(returned, 'name="profile:1"', count=1)
         data.update(duration="academic_year", theme="design")
         approve(2)
