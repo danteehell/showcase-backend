@@ -117,6 +117,14 @@ class ContactForm(forms.Form):
         return created
 
 
+class OrganizationSelect(UnfoldAdminSelect2Widget):
+    def create_option(self, name, value, *args, **kwargs):
+        option = super().create_option(name, value, *args, **kwargs)
+        if value == "":
+            option["attrs"]["disabled"] = True
+        return option
+
+
 class OrganizationForm(forms.Form):
     def __init__(self, version, data=None, *, index, partners, aliases, initial):
         super().__init__(data)
@@ -126,7 +134,8 @@ class OrganizationForm(forms.Form):
         self.row = row = version.details["partners"][index]
         name = row["company"]
         domain = urlsplit(row["website"]).hostname
-        choices = [("", "Выберите организацию"), ("new", "Создать и привязать организацию")]
+        placeholder = "Выберите организацию"
+        choices = [("", placeholder), ("new", "Создать и привязать организацию")]
         for partner in partners:
             match = (
                 name.casefold() == partner.name.casefold() or (name, partner.pk) in aliases
@@ -138,8 +147,8 @@ class OrganizationForm(forms.Form):
                 match = False
             choices.append((str(partner.pk), f"Возможное совпадение · {title}" if match else title))
         self.fields[f"org_{index}"] = forms.ChoiceField(
-            label="Организация",
-            choices=choices, widget=UnfoldAdminSelect2Widget, initial=initial,
+            label="Организация", choices=choices, initial=initial,
+            widget=OrganizationSelect(attrs={"data-placeholder": placeholder}),
         )
 
     def save(self, actor):

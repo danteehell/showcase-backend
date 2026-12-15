@@ -179,6 +179,12 @@ class QueueTests(TestCase):
         ]}
         self.version.save()
         data = {"operation": "org_0", "marker": self.open_cpd(), "org_0": partner.pk, "org_1": partner.pk}
+        page = self.client.get(self.url)
+        self.assertContains(page, 'data-placeholder="Выберите организацию"', count=2)
+        self.assertContains(page, '<option value="" disabled selected>Выберите организацию</option>', html=True, count=2)
+        response = self.client.post(self.url, {**data, "org_0": ""}, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(self.version.organizations.exists())
         self.assertEqual(self.client.post(self.url, data).status_code, 302)
         self.assertEqual(self.client.post(self.url, data).status_code, 409)
         self.assertEqual(list(self.version.organizations.values_list("position", flat=True)), [0])
