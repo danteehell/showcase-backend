@@ -22,6 +22,15 @@ class QueueTests(TestCase):
         self.url = reverse("admin:applications_approval_change", args=[self.case.pk])
         self.queue = reverse("admin:applications_approval_changelist")
 
+    def test_queue_columns(self):
+        self.client.force_login(self.cpd)
+        ProjectApplication.objects.update(legacy_number=987)
+        page = self.client.get(self.queue, {"o": "0"})
+        self.assertContains(page, "Название проекта")
+        self.assertContains(page, ">987</a>")
+        self.assertContains(page, ">Контрольная тема</a>")
+        self.assertNotContains(page, "№987 ·")
+
     def test_queue_stage_filter(self):
         self.client.force_login(self.cpd)
         page = self.client.get(self.queue)

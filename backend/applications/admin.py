@@ -3,6 +3,7 @@ from functools import partial
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models.functions import Coalesce
 from django.forms import Media
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
@@ -43,11 +44,20 @@ def approval_marker(approval, version):
 
 @admin.register(Approval)
 class ApprovalAdmin(ModelAdmin):
-    list_display = ("application", "stage", "number", "assigned_head")
+    list_display = ("application_number", "project_title", "stage", "number", "assigned_head")
+    list_display_links = ("application_number", "project_title")
     list_filter = ("stage",)
     list_select_related = ("application", "head")
     search_fields = ("=application__id", "=application__legacy_number", "application__title", "author_email")
     actions = None
+
+    @admin.display(description="ID", ordering=Coalesce("application__legacy_number", "application__id"))
+    def application_number(self, obj):
+        return obj.application.application_number
+
+    @admin.display(description="Название проекта", ordering="application__title")
+    def project_title(self, obj):
+        return obj.application.title
 
     @admin.display(description="Руководитель направления", ordering="head__last_name")
     def assigned_head(self, obj):
