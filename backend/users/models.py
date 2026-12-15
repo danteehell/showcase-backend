@@ -38,7 +38,7 @@ class User(AbstractUser):
         CONTACT = "contact", "Контакт"
         ADMIN = "admin", "Начальник ЦПД"
         DIRECTION_HEAD = "direction_head", "Руководитель направления"
-        RECTOR = "rector", "Ректор"
+        RECTOR = "rector", "Ректорат"
         DEAN = "dean", "Декан факультета"
         CURATOR = "curator", "Куратор"
         PARTNER = "partner", "Представитель партнёра"
@@ -347,7 +347,7 @@ class DirectionHeadProxy(User):
 class RectorProxy(User):
     class Meta:
         proxy = True
-        verbose_name = "Ректор"
+        verbose_name = "Ректорат"
         verbose_name_plural = "Ректорат"
 
 

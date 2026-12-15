@@ -84,7 +84,7 @@ class QueueTests(TestCase):
         self.case.stage = "department"
         self.case.save()
         response = self.client.get(self.url, {"decision": "approve"})
-        self.assertContains(response, "Согласовать и направить ректору")
+        self.assertContains(response, "Согласовать и направить в ректорат")
         self.assertNotContains(response, 'name="reason"')
 
     def test_inline_plan_and_independent_match(self):
@@ -148,6 +148,7 @@ class QueueTests(TestCase):
         self.version.save()
         self.open_cpd()
         page = self.client.get(self.url, {"decision": "approve"})
+        self.assertContains(page, "Ректорат · " + self.rector.email)
         self.assertContains(page, "Орлов Илья · Руководитель направления · " + self.head.email)
         self.assertNotContains(page, f"{self.cpd.email} · {self.cpd.email}")
         for key, value in [("leader", self.head.pk), ("applicant", self.cpd.pk), ("org_0", "new"), ("org_1", "new")]:

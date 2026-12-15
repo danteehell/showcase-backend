@@ -7,7 +7,7 @@ from .approval import Action, Stage, decide, last_decision_id
 def decision_labels(stage):
     approve = {
         Stage.CPD: "Согласовать и направить руководителю",
-        Stage.DEPARTMENT: "Согласовать и направить ректору",
+        Stage.DEPARTMENT: "Согласовать и направить в ректорат",
         Stage.RECTORATE: "Одобрить заявку",
     }
     recipient = {

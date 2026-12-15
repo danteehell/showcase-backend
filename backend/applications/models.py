@@ -33,7 +33,7 @@ class Approval(models.Model):
         ARCHIVE = "archive", "Архив"
         CPD = "cpd", "ЦПД"
         DEPARTMENT = "department", "Руководитель направления"
-        RECTORATE = "rectorate", "Ректор"
+        RECTORATE = "rectorate", "Ректорат"
         RETURNED = "returned", "На доработке у автора"
         REJECTED = "rejected", "Отклонена"
         APPROVED = "approved", "Согласовано"
