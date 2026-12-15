@@ -11,7 +11,7 @@
         <a class="text-primary-600" href="{% url 'admin:applications_approval_changelist' %}">← Входящие заявки</a>
         {% if actions %}<a class="text-primary-600 font-medium" href="#decision">Перейти к решению ↓</a>{% endif %}
     </div>
-    <p>{{ approval.direction|default:"Направление не назначено" }} · {{ approval.head|default:"Руководитель не назначен" }}</p>
+    <p>Руководитель направления · {{ assigned_head|default:"Не назначен" }}</p>
     {% for version in versions %}
     <details class="border border-base-200 rounded-default p-4 dark:border-base-800" {% if forloop.first %}open{% endif %}>
         <summary class="font-semibold cursor-pointer">Версия {{ version.number }} · {{ version.submitted_at }}</summary>
@@ -109,9 +109,9 @@
         <input type="hidden" name="operation" value="{{ key }}">
         {% if key == "plan" %}
         {{ form.non_field_errors }}
-        {% if form.errors %}<p role="alert" class="text-red-600">Проверьте параметры проекта, квоты и направление согласования.</p>{% endif %}
+        {% if form.errors %}<p role="alert" class="text-red-600">Проверьте параметры проекта, квоты и выбор руководителя.</p>{% endif %}
         <div class="flex flex-col gap-2">
-            {{ form.direction.label_tag }}{{ form.direction }}{{ form.direction.errors }}
+            {{ form.head.label_tag }}{{ form.head }}{{ form.head.errors }}
         </div>
         {% elif key == "decision" %}
         {{ form.non_field_errors }}

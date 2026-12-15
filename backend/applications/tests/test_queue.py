@@ -70,12 +70,12 @@ class QueueTests(TestCase):
     def test_decision_fields_follow_choice(self):
         self.open_cpd()
         for choice, expected in [
-            ("", set()), ("approve", {"direction"}),
+            ("", set()), ("approve", {"head"}),
             ("return", {"reason"}), ("reject", {"reason", "confirm"}),
         ]:
             response = self.client.get(self.url, {"decision": choice})
             self.assertContains(response, 'name="applicant"')
-            for name in ("direction", "reason", "confirm"):
+            for name in ("head", "reason", "confirm"):
                 check = self.assertContains if name in expected else self.assertNotContains
                 check(response, f'name="{name}"')
         self.assertFalse(self.version.decisions.exists())
@@ -194,18 +194,18 @@ class QueueTests(TestCase):
         self.client.post(self.url, {"operation": "org_0", "marker": self.open_cpd(), "org_0": "new"})
         direction = Specialty.objects.first()
         data = {"marker": self.open_cpd(), "operation": "plan", "type": "initiative", "theme": "it",
-                "duration": "one_semester", "specialties": [direction.pk], "direction": f"{direction.pk}/None",
+                "duration": "one_semester", "specialties": [direction.pk], "head": self.other.pk,
                 "seats": 5, "any": 3, "profile:1": 1}
         self.assertContains(self.client.post(self.url, data), "Сумма квот")
         data["any"] = 4
-        self.assertContains(self.client.post(self.url, data), "действующим руководителем")
         direction.head = self.head
         direction.save()
-        data["direction"] = f"{direction.pk}/{self.head.pk}"
+        for invalid in (self.curator, self.rector, self.cpd):
+            self.assertContains(self.client.post(self.url, {**data, "head": invalid.pk}), "действующего руководителя")
         self.assertNotContains(self.client.post(self.url, {**data, "preview": 1}), "№1 — 1")
         self.assertEqual(self.client.post(self.url, data).status_code, 302)
         self.case.refresh_from_db()
-        self.assertEqual((self.case.stage, self.case.head), ("department", self.head))
+        self.assertEqual((self.case.stage, self.case.head), ("department", self.other))
         self.assertContains(self.client.get(self.url), "Инициативный · IT · 1 семестр")
         self.assertEqual(sum(self.case.agreed["profile_seats"].values()), 5)
         self.version.details["profile_seats"] = {"1": 1}
@@ -216,6 +216,11 @@ class QueueTests(TestCase):
         self.assertContains(page, "Проектная команда")
         self.version.refresh_from_db()
         self.assertEqual(self.version.details["quotas"]["any"], "10")
+        self.client.force_login(self.head)
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+        self.assertEqual(self.decision(self.other, "approve").status_code, 302)
 
     def decision(self, user, action, **kwargs):
         self.client.force_login(user)

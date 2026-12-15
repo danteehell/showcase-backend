@@ -1,12 +1,12 @@
 from django import forms
 from django.core.exceptions import ValidationError
 from unfold.widgets import (
-    UnfoldAdminIntegerFieldWidget, UnfoldAdminSelectWidget, UnfoldAdminSelect2MultipleWidget,
+    UnfoldAdminSelect2Widget, UnfoldAdminIntegerFieldWidget, UnfoldAdminSelectWidget, UnfoldAdminSelect2MultipleWidget,
 )
 
 from showcase.models import ProjectApplication
 from showcase.catalog import apply_plan
-from users.models import Specialty
+from users.models import Specialty, User
 
 from .approval import Action, Stage, decide, initial_parameters, last_decision_id
 from .intake import type_choices, theme_choices
@@ -25,6 +25,15 @@ def quota_labels():
                 yield profile["quota_id"], f"{prefix} · №{profile['id']} · {profile['name']}"
 
 
+def direction_heads():
+    return User.objects.filter(role=User.Roles.DIRECTION_HEAD, is_active=True, is_staff=True)
+
+
+def head_label(user):
+    name = " ".join(filter(None, (user.last_name, user.first_name, user.middle_name)))
+    return f"{name} · {user.email}" if name else user.email
+
+
 class PlanForm(forms.Form):
     type = forms.ChoiceField(label="Тип", choices=type_choices, widget=UnfoldAdminSelectWidget)
     theme = forms.ChoiceField(label="Тематика", choices=theme_choices, widget=UnfoldAdminSelectWidget)
@@ -32,7 +41,11 @@ class PlanForm(forms.Form):
     specialties = forms.ModelMultipleChoiceField(
         label="Направления участия", queryset=Specialty.objects.all(), widget=UnfoldAdminSelect2MultipleWidget,
     )
-    direction = forms.ChoiceField(label="Направление согласования и руководитель", widget=UnfoldAdminSelectWidget)
+    head = forms.ModelChoiceField(
+        label="Руководитель направления", queryset=direction_heads().order_by("last_name", "first_name", "email"),
+        empty_label="Выберите руководителя", widget=UnfoldAdminSelect2Widget,
+        error_messages={"invalid_choice": "Выберите действующего руководителя направления."},
+    )
     seats = forms.IntegerField(label="Всего мест", min_value=1, max_value=2**31-1, widget=UnfoldAdminIntegerFieldWidget)
 
     def __init__(self, version, data=None):
@@ -42,10 +55,8 @@ class PlanForm(forms.Form):
         initial = {**initial_parameters(version), "duration": project.duration,
                    "specialties": list(project.specialties.values_list("pk", flat=True)), **case.agreed}
         super().__init__(data, initial=initial)
-        self.fields["direction"].choices = [("", "Выберите направление")] + [
-            (f"{item.pk}/{item.head_id}", f"{item} · {item.head or 'руководитель отсутствует'}")
-            for item in Specialty.objects.select_related("head")
-        ]
+        self.fields["head"].label_from_instance = head_label
+        self.initial["head"] = case.head_id
         quotas = case.agreed.get("quotas", version.details.get("quotas", {}))
         for key, label in quota_labels():
             self.fields[key] = forms.IntegerField(
@@ -81,8 +92,8 @@ class PlanForm(forms.Form):
         mapping = specialty_map()
         if any(not mapping.get(pk) for pk in result["profile_seats"]):
             raise ValidationError("В справочнике отсутствует направление для выбранного профиля.")
-        self.plan = {key: values[key] for key in ("type", "theme", "duration", "seats", "direction")}
-        self.plan.update(quotas=quotas, profile_seats=result["profile_seats"],
+        self.plan = {key: values[key] for key in ("type", "theme", "duration", "seats")}
+        self.plan.update(head=values["head"].pk, quotas=quotas, profile_seats=result["profile_seats"],
                          specialties=[item.pk for item in values["specialties"]])
         return values
 
@@ -95,15 +106,17 @@ class PlanForm(forms.Form):
 def confirm_plan(case, version, plan):
     if not matching_complete(version):
         raise ValidationError("Подтвердите сопоставления людей и организаций.")
-    direction_id, head_id = plan["direction"].split("/")
-    direction = Specialty.objects.select_for_update().get(pk=direction_id)
-    head = direction.head
-    if not head or not head.is_active or not head.is_staff or not head.is_direction_head() or str(head.pk) != head_id:
-        raise ValidationError("Выберите направление с действующим руководителем.")
+    head = direction_heads().select_for_update().filter(pk=plan["head"]).first()
+    if not head:
+        raise ValidationError("Выберите действующего руководителя направления.")
     previous = case.agreed or {**initial_parameters(version), "quotas": version.details.get("quotas")}
-    case.direction = direction
+    old = case.head
+    case.direction = None
     case.head = head
     case.agreed = plan
     apply_plan(case.application, plan)
-    return {key: {"before": previous.get(key), "after": value} for key, value in plan.items()
-            if previous.get(key) != value}
+    changes = {key: {"before": previous.get(key), "after": value} for key, value in plan.items()
+               if key != "head" and previous.get(key) != value}
+    if old != head:
+        changes["Руководитель направления"] = {"before": head_label(old) if old else "—", "after": head_label(head)}
+    return changes

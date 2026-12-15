@@ -17,7 +17,7 @@ from .author_access import send_author_link
 from .decision_forms import DecisionForm, decision_labels
 from .matching import matching_panels
 from .models import Approval
-from .review_plan import PlanForm, quota_labels
+from .review_plan import PlanForm, head_label, quota_labels
 from .snapshot import snapshot_sections
 
 
@@ -30,11 +30,15 @@ def approval_marker(approval, version):
 
 @admin.register(Approval)
 class ApprovalAdmin(ModelAdmin):
-    list_display = ("application", "stage", "number", "direction", "head")
-    list_filter = ("stage", "direction")
-    list_select_related = ("application", "direction", "head")
+    list_display = ("application", "stage", "number", "assigned_head")
+    list_filter = ("stage", ("head", admin.RelatedOnlyFieldListFilter))
+    list_select_related = ("application", "head")
     search_fields = ("=application__id", "=application__legacy_number", "application__title", "author_email")
     actions = None
+
+    @admin.display(description="Руководитель направления", ordering="head__last_name")
+    def assigned_head(self, obj):
+        return head_label(obj.head) if obj.head else None
 
     def has_module_permission(self, request):
         return bool(roles(request.user))
@@ -129,7 +133,7 @@ class ApprovalAdmin(ModelAdmin):
             **self.admin_site.each_context(request),
             "title": f"Заявка №{approval.application.application_number} · {approval.get_stage_display()}",
             "opts": self.model._meta,
-            "approval": approval, "resend": resend,
+            "approval": approval, "resend": resend, "assigned_head": self.assigned_head(approval),
             "matches": matches, "actions": actions, "selected": selected, "plan": plan,
             "panel_media": sum((form.media for _, _, form in panels), Media()),
             "versions": versions, "panels": panels, "marker": marker,
