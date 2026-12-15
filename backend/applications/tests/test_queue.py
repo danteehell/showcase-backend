@@ -22,6 +22,13 @@ class QueueTests(TestCase):
         self.url = reverse("admin:applications_approval_change", args=[self.case.pk])
         self.queue = reverse("admin:applications_approval_changelist")
 
+    def test_queue_stage_filter(self):
+        self.client.force_login(self.cpd)
+        page = self.client.get(self.queue)
+        self.assertEqual(page.context["cl"].list_filter, ("stage",))
+        self.assertContains(page, "Отклонено")
+        self.assertNotContains(page, "Отклонена")
+
     def test_dashboard_inbox(self):
         for user in (self.cpd, self.head, self.rector, self.curator):
             with self.subTest(role=user.role):

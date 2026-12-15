@@ -44,7 +44,7 @@ def approval_marker(approval, version):
 @admin.register(Approval)
 class ApprovalAdmin(ModelAdmin):
     list_display = ("application", "stage", "number", "assigned_head")
-    list_filter = ("stage", ("head", admin.RelatedOnlyFieldListFilter))
+    list_filter = ("stage",)
     list_select_related = ("application", "head")
     search_fields = ("=application__id", "=application__legacy_number", "application__title", "author_email")
     actions = None

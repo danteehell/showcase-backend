@@ -38,7 +38,7 @@ class Approval(models.Model):
         DEPARTMENT = "department", "Руководитель направления"
         RECTORATE = "rectorate", "Ректорат"
         RETURNED = "returned", "На доработке у автора"
-        REJECTED = "rejected", "Отклонена"
+        REJECTED = "rejected", "Отклонено"
         APPROVED = "approved", "Согласовано"
 
     application = models.OneToOneField("showcase.ProjectApplication", on_delete=models.PROTECT, related_name="approval")
