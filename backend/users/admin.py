@@ -81,17 +81,24 @@ class CustomUserChangeForm(UserChangeForm):
 
 @admin.register(Specialty)
 class SpecialtyAdmin(NoActionsAdminMixin, ModelAdmin):
-    list_display = ("code", "name", "faculty", "head")
-    list_filter = ("faculty", "head")
+    list_display = ("code", "name", "faculty_names", "head")
+    list_filter = ("educationalprogram__faculty", "head")
     search_fields = (
         "code",
         "name",
-        "faculty__name",
+        "educationalprogram__faculty__name",
         "head__email",
         "head__last_name",
     )
-    list_select_related = ("faculty", "head")
+    list_select_related = ("head",)
     ordering = ("code",)
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related("educationalprogram_set__faculty")
+
+    @admin.display(description="Факультеты")
+    def faculty_names(self, obj):
+        return obj.faculty_names or self.get_empty_value_display()
 
     def get_readonly_fields(self, request, obj=None):
         # Existing quota keys include this value.
@@ -137,13 +144,13 @@ class DepartmentAdmin(NoActionsAdminMixin, ModelAdmin):
 @admin.register(Group)
 class GroupAdmin(NoActionsAdminMixin, ModelAdmin):
     list_display = ("name", "specialty", "year")
-    list_filter = ("year", "specialty__faculty")
+    list_filter = ("year", "specialty__educationalprogram__faculty")
     search_fields = (
         "name",
         "specialty__code",
         "specialty__name",
     )
-    list_select_related = ("specialty", "specialty__faculty")
+    list_select_related = ("specialty",)
     ordering = ("name",)
 
 

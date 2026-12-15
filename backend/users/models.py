@@ -134,12 +134,6 @@ class Faculty(models.Model):
 class Specialty(models.Model):
     code = models.CharField(max_length=20, unique=True, verbose_name="Код направления")
     name = models.CharField(max_length=255, verbose_name="Название направления")
-    faculty = models.ForeignKey(
-        Faculty,
-        on_delete=models.PROTECT,
-        related_name="specialties",
-        verbose_name="Факультет",
-    )
     head = models.ForeignKey(
         User,
         on_delete=models.SET_NULL,
@@ -154,6 +148,10 @@ class Specialty(models.Model):
         verbose_name = "Направление подготовки"
         verbose_name_plural = "Направления подготовки"
         ordering = ["code"]
+
+    @property
+    def faculty_names(self):
+        return ", ".join(sorted({program.faculty.name for program in self.educationalprogram_set.all()}))
 
     def __str__(self):
         return f"{self.code} {self.name}"

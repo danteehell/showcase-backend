@@ -47,7 +47,7 @@ class CuratorProfileSerializer(serializers.ModelSerializer):
 
 class DirectionSpecialtySerializer(serializers.ModelSerializer):
     faculty = serializers.CharField(
-        source="faculty.name",
+        source="faculty_names",
         read_only=True,
     )
 

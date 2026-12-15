@@ -26,7 +26,7 @@ def get_user_queryset(user):
 
     if user.is_direction_head():
         return queryset.prefetch_related(
-            "headed_specialties__faculty",
+            "headed_specialties__educationalprogram_set__faculty",
         )
 
     if user.is_dean():

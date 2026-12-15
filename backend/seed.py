@@ -24,7 +24,6 @@ from tasks.models import Task, TaskCategory, TaskAssignment
 from users.models import (
     CuratorProfile,
     Department,
-    Faculty,
     Group,
     Partner,
     PartnerRepresentative,
@@ -103,17 +102,6 @@ def run():
     Partner.objects.all().delete()
     User.objects.filter(is_superuser=False).delete()
 
-    print("=== СОЗДАНИЕ ФАКУЛЬТЕТОВ ===")
-
-    faculties = [
-        Faculty.objects.get_or_create(name=name)[0]
-        for name in [
-            "Информационные технологии",
-            "Дизайн",
-            "Машиностроение",
-        ]
-    ]
-
     print("=== СОЗДАНИЕ КАФЕДР ===")
 
     departments = [
@@ -130,17 +118,17 @@ def run():
     print("=== СОЗДАНИЕ СПЕЦИАЛЬНОСТЕЙ ===")
 
     specialties_data = [
-        ("09.03.01", "Информатика и вычислительная техника", faculties[0]),
-        ("09.03.02", "Программная инженерия", faculties[0]),
-        ("09.03.03", "Прикладная информатика", faculties[0]),
-        ("09.03.04", "Программное обеспечение игровой индустрии", faculties[0]),
-        ("54.03.01", "Дизайн", faculties[1]),
-        ("15.03.01", "Машиностроение", faculties[2]),
+        ("09.03.01", "Информатика и вычислительная техника"),
+        ("09.03.02", "Программная инженерия"),
+        ("09.03.03", "Прикладная информатика"),
+        ("09.03.04", "Программное обеспечение игровой индустрии"),
+        ("54.03.01", "Дизайн"),
+        ("15.03.01", "Машиностроение"),
     ]
 
     specialties = [
-        Specialty.objects.get_or_create(code=code, defaults={"name": name, "faculty": faculty})[0]
-        for code, name, faculty in specialties_data
+        Specialty.objects.get_or_create(code=code, defaults={"name": name})[0]
+        for code, name in specialties_data
     ]
 
     print("=== СОЗДАНИЕ ГРУПП ===")
