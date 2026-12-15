@@ -21,6 +21,19 @@ from .review_plan import PlanForm, head_label
 from .snapshot import snapshot_sections
 
 
+def attach_recipients(versions):
+    # Older decisions recorded the head only when the assignment changed.
+    recipient = None
+    for version in reversed(versions):
+        if not version.author_version_id:
+            recipient = None
+        for decision in version.decisions.all():
+            if decision.stage == Stage.CPD and decision.action == Action.APPROVE:
+                assignment = decision.changes.get("Руководитель направления", {})
+                recipient = decision.changes.get("recipient") or assignment.get("after") or recipient
+                decision.recipient = recipient
+
+
 def approval_marker(approval, version):
     marker = f"{approval.stage}-{approval.number}-{last_decision_id(approval)}"
     if version:
@@ -124,6 +137,7 @@ class ApprovalAdmin(ModelAdmin):
             panels.append((key, label, form))
         plan = next((form for key, _, form in panels if key == "plan"), None)
         matches = {key: form for key, _, form in panels if hasattr(form, "confirmed")}
+        attach_recipients(versions)
         for index, version in enumerate(versions):
             version.sections = snapshot_sections(version, plan, matches) if index == 0 else snapshot_sections(version)
         context = {

@@ -72,6 +72,7 @@
                 {% for decision in version.decisions.all %}
                 <li class="border-t border-dashed border-base-200 dark:border-base-800 px-3 py-2">
                     <p>{{ decision.created_at }} · {{ decision.actor_name }} · {{ decision.get_stage_display }} · {{ decision.get_action_display }}</p>
+                    {% if decision.recipient %}<p>Направлено на согласование — {{ decision.recipient }}</p>{% endif %}
                     {% if decision.reason %}{{ decision.reason|linebreaks }}{% endif %}
                     {% if decision.changed_fields %}<p>Изменены поля · {{ decision.changed_fields|join:", " }}</p>{% endif %}
                 </li>

@@ -116,6 +116,7 @@ def confirm_plan(case, version, plan):
     apply_plan(case.application, plan, version.details)
     changes = {key: {"before": previous.get(key), "after": value} for key, value in plan.items()
                if key in previous and previous[key] != value}
+    changes["recipient"] = head_label(head)
     if old != head:
         changes["Руководитель направления"] = {"before": head_label(old) if old else "—", "after": head_label(head)}
     return changes
