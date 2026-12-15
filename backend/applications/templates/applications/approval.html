@@ -42,8 +42,8 @@
                             <div data-summary data-saved="{{ field.initial|default_if_none:'' }}" {% if not match_form.confirmed or match_form.errors %}hidden{% endif %}>
                                 <div class="flex flex-wrap items-center gap-3">
                                     <span data-value class="break-words">{{ match_form.confirmed_label }}</span>
-                                    <span class="text-green-700 dark:text-green-400">Привязано</span>
-                                    <button type="button" data-edit class="text-primary-600 p-2 rounded-default" title="Изменить привязку" aria-label="Изменить привязку — {{ field.label }}">
+                                    <span class="text-primary-600 dark:text-primary-400">Привязано</span>
+                                    <button type="button" data-edit class="inline-flex items-center border border-base-200 dark:border-base-700 hover:bg-base-100 dark:hover:bg-base-800 text-primary-600 dark:text-primary-400 p-2 rounded-default" title="Изменить привязку" aria-label="Изменить привязку — {{ field.label }}">
                                         <span class="material-symbols-outlined" aria-hidden="true">edit</span>
                                     </button>
                                 </div>
