@@ -185,6 +185,10 @@ class QueueTests(TestCase):
         self.assertEqual(self.client.post(self.url, {
             "operation": "org_1", "marker": self.open_cpd(), "org_1": partner.pk,
         }).status_code, 302)
+        page = self.client.get(self.url)
+        self.assertContains(page, 'data-value class="break-words">Сбербанк</span>', count=2)
+        self.assertNotContains(page, "Сбербанк · №")
+        self.assertNotContains(page, "Возможное совпадение · Сбербанк")
         self.assertEqual(set(self.version.organizations.values_list("alias", flat=True)), {"Сбер", "Сбербанк"})
         self.assertEqual({self.version.details["partners"][m.position]["kind"] for m in self.version.organizations.all()},
                          {"partner", "customer"})

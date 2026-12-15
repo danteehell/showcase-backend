@@ -3,7 +3,7 @@
 {% block extrahead %}{{ block.super }}{{ panel_media }}
 {% if plan or matches %}
 <link rel="stylesheet" href="{% static 'applications/approval-plan.css' %}">
-<script defer src="{% static 'applications/approval-plan.js' %}?v=2"></script>
+<script defer src="{% static 'applications/approval-plan.js' %}?v=3"></script>
 {% endif %}{% endblock %}
 {% block content %}
 <div class="flex flex-col gap-6">
@@ -39,9 +39,23 @@
                             {% csrf_token %}
                             <input type="hidden" name="marker" value="{{ marker }}">
                             <input type="hidden" name="operation" value="{{ field.name }}">
-                            <div class="w-full max-w-2xl min-w-0">{{ field }}</div>
-                            <button class="bg-primary-600 text-white rounded-default px-3 py-2">Привязать</button>
-                            <span class="text-subtle" role="status">{% if match_form.errors %}{{ match_form.non_field_errors }}{{ field.errors }}{% elif match_form.confirmed %}Привязано{% endif %}</span>
+                            <div data-summary data-saved="{{ field.initial|default_if_none:'' }}" {% if not match_form.confirmed or match_form.errors %}hidden{% endif %}>
+                                <div class="flex flex-wrap items-center gap-3">
+                                    <span data-value class="break-words">{{ match_form.confirmed_label }}</span>
+                                    <span class="text-green-700 dark:text-green-400">Привязано</span>
+                                    <button type="button" data-edit class="text-primary-600 p-2 rounded-default" title="Изменить привязку" aria-label="Изменить привязку — {{ field.label }}">
+                                        <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div data-selector class="w-full" {% if match_form.confirmed and not match_form.errors %}hidden{% endif %}>
+                                <div class="flex flex-wrap items-center gap-3">
+                                    <div class="w-full max-w-2xl min-w-0">{{ field }}</div>
+                                    <button class="bg-primary-600 text-white rounded-default px-3 py-2">Привязать</button>
+                                    <button type="button" data-cancel class="text-primary-600" {% if not match_form.confirmed %}hidden{% endif %}>Отмена</button>
+                                    <span class="text-subtle" role="status">{{ match_form.non_field_errors }}{{ field.errors }}</span>
+                                </div>
+                            </div>
                         </form>
                     </dd>
                 </div>

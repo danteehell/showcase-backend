@@ -67,6 +67,25 @@
         });
         const status = form.querySelector("[role=status]");
         const select = form.querySelector("select");
+        const summary = form.querySelector("[data-summary]");
+        const selector = form.querySelector("[data-selector]");
+        const cancel = form.querySelector("[data-cancel]");
+        const edit = form.querySelector("[data-edit]");
+        let saved = summary.dataset.saved;
+        function setEditing(editing) {
+            summary.hidden = editing;
+            selector.hidden = !editing;
+            status.textContent = "";
+        }
+        edit.addEventListener("click", () => {
+            setEditing(true);
+            django.jQuery(select).select2("open");
+        });
+        cancel.addEventListener("click", () => {
+            django.jQuery(select).val(saved).trigger("change.select2");
+            setEditing(false);
+            edit.focus();
+        });
         django.jQuery(select).on("change", () => status.textContent = "Изменения не сохранены");
         form.addEventListener("submit", async event => {
             event.preventDefault();
@@ -85,7 +104,6 @@
                 }
                 if (!response.ok || !marker) throw new Error();
                 document.querySelectorAll("input[name=marker]").forEach(input => input.value = marker);
-                status.textContent = "Привязано";
                 for (const item of document.querySelectorAll(errorSelector)) {
                     const list = item.parentElement;
                     item.remove();
@@ -93,14 +111,18 @@
                 }
                 if (created) {
                     const org = select.name.startsWith("org_");
-                    const title = org ? created.name + " · №" + created.id : created.name;
                     for (const field of document.querySelectorAll("form[data-match] select")) {
                         if (field.name.startsWith("org_") === org) {
-                            field.add(new Option(title, created.id, false, field === select));
+                            field.add(new Option(created.name, created.id, false, field === select));
                         }
                     }
                     django.jQuery(select).trigger("change.select2");
                 }
+                saved = select.value;
+                summary.querySelector("[data-value]").textContent =
+                    select.selectedOptions[0].text.replace(/^Возможное совпадение · /, "");
+                cancel.hidden = false;
+                setEditing(false);
             } catch {
                 status.textContent = "Не удалось подтвердить сохранение. Обновите карточку.";
             } finally {

@@ -77,6 +77,7 @@ class ContactForm(forms.Form):
         super().__init__(data)
         self.version = version
         self.target = target
+        self.confirmed_label = dict(choices).get(str(initial), "")
         self.confirmed = bool(initial)
         self.fields[target] = forms.ChoiceField(
             label="Учётная запись",
@@ -131,7 +132,10 @@ class OrganizationForm(forms.Form):
                 name.casefold() == partner.name.casefold() or (name, partner.pk) in aliases
                 or domain and domain == urlsplit(partner.website or "").hostname
             )
-            title = f"{partner.name} · №{partner.pk}"
+            title = partner.name
+            if partner.pk == initial:
+                self.confirmed_label = title
+                match = False
             choices.append((str(partner.pk), f"Возможное совпадение · {title}" if match else title))
         self.fields[f"org_{index}"] = forms.ChoiceField(
             label="Организация",
