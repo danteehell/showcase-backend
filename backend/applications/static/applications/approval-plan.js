@@ -1,4 +1,45 @@
 (() => {
+    const panel = document.querySelector("#plan-decision");
+    if (!panel) return;
+    const approve = document.querySelector('#decision a[href="?decision=approve#decision"]');
+    approve.addEventListener("click", event => {
+        event.preventDefault();
+        panel.hidden = false;
+        approve.setAttribute("aria-current", "true");
+        approve.classList.remove("text-important", "border-base-200", "dark:border-base-700", "hover:bg-base-100", "dark:hover:bg-base-800");
+        approve.classList.add("bg-primary-600", "border-primary-600", "text-white");
+    });
+
+    for (const row of document.querySelectorAll("[data-plan-field]")) {
+        const view = row.querySelector("[data-view]");
+        const input = row.querySelector("[data-input]");
+        const field = input.querySelector("input, select");
+        const undo = input.querySelector("[data-undo]");
+        const edit = view.querySelector("button");
+        const original = row.dataset.original;
+        const option = field.options && [...field.options].find(item => item.value === original);
+        row.querySelector("[data-display]").textContent = option?.text || original || "—";
+        function toggle(editing) {
+            input.hidden = !editing;
+            view.hidden = editing;
+        }
+        toggle(row.hasAttribute("data-changed") || field.getAttribute("aria-invalid") === "true");
+        undo.hidden = false;
+        edit.addEventListener("click", () => {
+            toggle(true);
+            field.focus();
+        });
+        undo.addEventListener("click", () => {
+            field.value = original;
+            field.dispatchEvent(new Event("input", {bubbles: true}));
+            toggle(false);
+            edit.focus();
+        });
+        field.addEventListener("invalid", () => toggle(true));
+    }
+})();
+
+(() => {
     const editor = document.querySelector("#quota-editor");
     if (!editor) return;
     const groups = [...editor.querySelectorAll("details")];

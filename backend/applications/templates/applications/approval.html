@@ -2,8 +2,8 @@
 {% load unfold static %}
 {% block extrahead %}{{ block.super }}{{ panel_media }}
 {% if plan or matches %}
-<link rel="stylesheet" href="{% static 'applications/approval-plan.css' %}">
-<script defer src="{% static 'applications/approval-plan.js' %}?v=3"></script>
+<link rel="stylesheet" href="{% static 'applications/approval-plan.css' %}?v=4">
+<script defer src="{% static 'applications/approval-plan.js' %}?v=4"></script>
 {% endif %}{% endblock %}
 {% block content %}
 <div class="flex flex-col gap-6">
@@ -16,7 +16,7 @@
         <summary class="font-semibold cursor-pointer">Версия {{ version.number }} · {% if version.author_version_id %}Правки ЦПД{% elif version.number == 1 %}Исходная заявка{% else %}Доработка автора{% endif %} · {{ version.submitted_at }}</summary>
         {% if plan and forloop.first %}
         <div id="project-parameters" class="mt-4 flex flex-wrap gap-4 text-primary-600 font-medium">
-            <a href="#id_type">Тип, тематика и срок ↓</a>
+            <a href="#project-type">Тип, тематика и срок ↓</a>
             <a href="#team-quotas">Команда и квоты ↓</a>
             <a href="#decision">К согласованию ↓</a>
         </div>
@@ -26,9 +26,9 @@
             <h2 class="bg-base-100 font-semibold mb-4 px-3 py-2 rounded-default text-important dark:bg-white/[.02]">{{ heading }}</h2>
             <dl class="{% fieldset_rows_classes %}">
                 {% for label, value in rows %}
-                <div class="form-row field-line flex flex-col px-3 py-2.5 min-h-[59px] border-b border-dashed border-base-200 dark:border-base-800 last:border-b-0 lg:flex-row lg:items-center">
+                <div {% if value.name == "type" %}id="project-type"{% endif %} class="form-row field-line flex flex-col px-3 py-2.5 min-h-[59px] border-b border-dashed border-base-200 dark:border-base-800 last:border-b-0 lg:flex-row lg:items-center">
                     <dt class="font-semibold text-important lg:w-56 lg:min-w-56 lg:self-start lg:py-2 pe-3">{% if value.id_for_label %}<label for="{{ value.id_for_label }}">{{ label }}</label>{% else %}{{ label }}{% endif %}</dt>
-                    <dd class="readonly flex-1 min-w-0 max-w-2xl break-words {% if label != "Варианты поддержки" %}whitespace-pre-line{% endif %}">{% if value.id_for_label %}{{ value }}{% for error in value.errors %}<span class="text-red-600 dark:text-red-400 errorlist">{{ error }}</span>{% endfor %}{% elif value == None or value == "" %}—{% else %}{{ value }}{% endif %}</dd>
+                    <dd class="readonly flex-1 min-w-0 max-w-2xl break-words {% if not value.id_for_label and label != "Варианты поддержки" %}whitespace-pre-line{% endif %}">{% if value.id_for_label %}{% include "applications/plan_field.html" with field=value %}{% for error in value.errors %}<span class="text-red-600 dark:text-red-400 errorlist">{{ error }}</span>{% endfor %}{% elif value == None or value == "" %}—{% else %}{{ value }}{% endif %}</dd>
                 </div>
                 {% endfor %}
                 {% for field in match_form %}
@@ -109,8 +109,9 @@
             {% endfor %}
         </nav>
     {% if plan %}
-        <div class="flex flex-wrap gap-4 text-primary-600 font-medium">
-            <a href="#id_type">Изменить параметры проекта ↑</a>
+    <div id="plan-decision" {% if not selected %}hidden{% endif %}>
+        <div class="flex flex-wrap gap-4 mb-4 text-primary-600 font-medium">
+            <a href="#project-type">Изменить параметры проекта ↑</a>
             <a href="#team-quotas">Изменить состав команды и квоты ↑</a>
         </div>
     {% endif %}
@@ -160,6 +161,7 @@
     </form>
     {% endif %}
     {% endfor %}
+    {% if plan %}</div>{% endif %}
     </section>
     {% endif %}
 </div>

@@ -106,8 +106,8 @@ class ApprovalAdmin(ModelAdmin):
             if approval.stage == Stage.CPD:
                 for key, factory in matching_panels(versions[0]):
                     forms[key] = ("Привязать", factory)
-            if selected == Action.APPROVE and approval.stage == Stage.CPD:
-                forms["plan"] = (labels[selected], PlanForm)
+            if approval.stage == Stage.CPD and selected in (None, Action.APPROVE):
+                forms["plan"] = (labels[Action.APPROVE], PlanForm)
             elif selected:
                 forms["decision"] = (labels[selected], partial(DecisionForm, selected=selected))
         if request.method == "POST" and (request.POST.get("marker") != marker or operation not in forms):

@@ -14,4 +14,6 @@
     border-inline-start: 2px solid var(--color-primary-300);
 }
 #team-quotas .select2-container { max-width: 100%; width: 100% !important; }
-form[data-match], #team-quotas, #id_type, #decision { scroll-margin-top: 6rem; }
+form[data-match], #team-quotas, #project-type, #decision { scroll-margin-top: 6rem; }
+
+[data-plan-field] [hidden], #plan-decision[hidden] { display: none; }

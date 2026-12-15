@@ -70,11 +70,13 @@ class QueueTests(TestCase):
     def test_decision_fields_follow_choice(self):
         self.open_cpd()
         for choice, expected in [
-            ("", set()), ("approve", {"head"}),
+            ("", {"head"}), ("approve", {"head"}),
             ("return", {"reason"}), ("reject", {"reason", "confirm"}),
         ]:
             response = self.client.get(self.url, {"decision": choice})
             self.assertContains(response, 'name="applicant"')
+            if not choice:
+                self.assertContains(response, 'id="plan-decision" hidden')
             for name in ("head", "reason", "confirm"):
                 check = self.assertContains if name in expected else self.assertNotContains
                 check(response, f'name="{name}"')
@@ -305,6 +307,10 @@ class QueueTests(TestCase):
 
         approve(1)
         self.decision(self.other, "return", reason="Срок")
+        self.client.force_login(self.cpd)
+        returned = self.client.get(self.url)
+        self.assertContains(returned, 'aria-label="Изменить — Тип проекта"', count=1)
+        self.assertContains(returned, 'name="profile:1"', count=1)
         data.update(duration="academic_year", theme="design")
         approve(2)
         self.assertEqual(self.version.decisions.count(), 2)
