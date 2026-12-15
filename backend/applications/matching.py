@@ -20,22 +20,48 @@ def current_contact(contacts, target):
                  if item.target in (target, ContactMatch.Target.BOTH)), None)
 
 
-def match_history(version, model):
-    if not version.author_version_id:
-        return model.objects.filter(version=version)
-    return model.objects.filter(
-        version__approval_id=version.approval_id,
-        version__number__range=(version.author_version.number, version.number),
-    )
+def identity(version, target):
+    person = version.details.get(target, {})
+    return tuple(person.get(key) for key in ("name", "email", "phone"))
+
+
+def confirmed_matches(version):
+    """Carry confirmations across consecutive snapshots without copying audit entries."""
+    people, organizations = {}, {}
+    previous = None
+    history = version.approval.versions.filter(number__lte=version.number).order_by("number")
+    for item in history.prefetch_related("contacts", "organizations"):
+        rows = item.details.get("partners", [])
+        if previous:
+            old_rows = previous.details.get("partners", [])
+            if old_rows != rows:
+                # Reordering is safe only for unambiguous rows.
+                organizations = {
+                    index: organizations[old_rows.index(row)]
+                    for index, row in enumerate(rows)
+                    if rows.count(row) == old_rows.count(row) == 1 and old_rows.index(row) in organizations
+                }
+        contacts = sorted(item.contacts.all(), key=lambda match: match.pk, reverse=True)
+        current = {}
+        for target in contact_targets(item):
+            selected = current_contact(contacts, target)
+            if not selected and previous and identity(previous, target) == identity(item, target):
+                selected = people.get(target)
+            if selected:
+                current[target] = selected
+        people = current
+        for match in sorted(item.organizations.all(), key=lambda match: match.pk):
+            organizations[match.position] = match.partner_id
+        previous = item
+    return people, organizations
 
 
 def missing_matches(version):
-    contacts = list(match_history(version, ContactMatch).order_by("-pk"))
+    people, positions = confirmed_matches(version)
     for target in contact_targets(version):
-        if not current_contact(contacts, target):
+        if target not in people:
             message = "Привяжите заявителя." if target == ContactMatch.Target.APPLICANT else "Привяжите кандидата в руководители."
             yield forms.ValidationError(message, code="missing_match", params={"target": target.value})
-    positions = set(match_history(version, OrganizationMatch).values_list("position", flat=True))
     partners = version.details.get("partners", [])
     if not partners:
         yield "В заявке нет партнёра или заказчика."
@@ -56,16 +82,15 @@ def matching_panels(version):
     users = User.objects.order_by("last_name", "first_name", "middle_name", "email")
     choices = [("", "Выберите учётную запись"), ("new", "Создать и привязать контакт без доступа к системе")]
     choices.extend((str(user.pk), person_label(user)) for user in users)
-    contacts = list(match_history(version, ContactMatch).order_by("-pk"))
+    people, previous = confirmed_matches(version)
     for target in contact_targets(version):
-        initial = current_contact(contacts, target)
+        initial = people.get(target)
         yield target.value, partial(ContactForm, target=target, choices=choices, initial=initial)
 
     rows = version.details.get("partners", [])
     if rows:
         partners = list(Partner.objects.order_by("name", "pk"))
         aliases = set(OrganizationMatch.objects.values_list("alias", "partner_id"))
-        previous = {m.position: m.partner_id for m in match_history(version, OrganizationMatch).order_by("pk")}
         for index in range(len(rows)):
             yield f"org_{index}", partial(
                 OrganizationForm, index=index, partners=partners, aliases=aliases, initial=previous.get(index),

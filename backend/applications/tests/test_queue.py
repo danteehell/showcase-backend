@@ -203,6 +203,45 @@ class QueueTests(TestCase):
         self.assertEqual(forms["applicant"]["applicant"].value(), self.cpd.pk)
         self.assertTrue(all(forms[k].confirmed for k in ("leader", "applicant", "org_0", "org_1")))
 
+    def test_repeated_submission_keeps_only_unchanged_matches(self):
+        from copy import deepcopy
+        from applications.matching import confirmed_matches, missing_matches
+        from applications.approval import begin_review
+        from .test_submission import valid_details
+        from users.models import Partner
+
+        details = valid_details()
+        details["leader"] = {"mode": "candidate", "name": "Иван", "email": self.head.email}
+        details["partners"].append(dict(details["partners"][0], company="Юг"))
+        self.version.details = deepcopy(details)
+        self.version.save()
+        self.version.contacts.create(actor=self.cpd, target="both", applicant=self.other, leader=self.head)
+        partner_ids = []
+        for index, row in enumerate(details["partners"]):
+            partner = Partner.objects.create(name=row["company"])
+            partner_ids.append(partner.pk)
+            self.version.organizations.create(actor=self.cpd, position=index, alias=partner.name, partner=partner)
+
+        app = self.case.application
+        app.details = details
+        details["applicant"]["max_contact"] = "test"
+        details["partners"].reverse()
+        second = begin_review(self.case, app)
+        self.assertFalse(list(missing_matches(second)))
+        self.assertEqual(confirmed_matches(second)[1], dict(enumerate(reversed(partner_ids))))
+        self.assertFalse(second.contacts.exists() or second.organizations.exists())
+        self.client.force_login(self.cpd)
+        matches = self.client.get(self.url).context["matches"]
+        self.assertTrue(all(form.confirmed for form in matches.values()))
+
+        details["applicant"]["email"] = "different@example.test"
+        details["partners"][0]["company"] = "Другая"
+        third = begin_review(self.case, app)
+        self.assertEqual([err.params["target"] for err in missing_matches(third)], ["applicant", "org_0"])
+        app.details = self.version.details
+        fourth = begin_review(self.case, app)
+        self.assertEqual([err.params["target"] for err in missing_matches(fourth)], ["applicant", "org_1"])
+
     def test_organizations(self):
         from users.models import Partner
 
