@@ -503,9 +503,9 @@ UNFOLD = {
                         "permission": is_admin_user,
                     },
                     {
-                        "title": _("Профили подготовки"),
+                        "title": _("Образовательные программы"),
                         "icon": "menu_book",
-                        "link": reverse_lazy("admin:users_studyprofile_changelist"),
+                        "link": reverse_lazy("admin:users_educationalprogram_changelist"),
                         "permission": is_admin_user,
                     },
                     {

@@ -22,7 +22,7 @@ def quota_labels():
             prefix = f"{faculty['code']} · {specialty['code']}"
             yield specialty["quota_id"], f"{prefix} · {specialty['name']}"
             for profile in specialty["profiles"]:
-                yield profile["quota_id"], f"{prefix} · №{profile['id']} · {profile['name']}"
+                yield profile["quota_id"], f"{prefix} · {profile['name']}"
 
 
 def direction_heads():
@@ -86,7 +86,7 @@ class PlanForm(forms.Form):
             raise ValidationError(list(result["errors"].values()))
         mapping = specialty_map()
         if any(not mapping.get(pk) for pk in result["profile_seats"]):
-            raise ValidationError("В справочнике отсутствует направление для выбранного профиля.")
+            raise ValidationError("В справочнике отсутствует направление для выбранной образовательной программы.")
         self.plan = {key: values[key] for key in ("type", "theme", "duration", "seats")}
         self.plan.update(head=values["head"].pk, quotas=quotas, profile_seats=result["profile_seats"],
                          specialties=sorted({mapping[pk].pk for pk in result["profile_seats"]}))

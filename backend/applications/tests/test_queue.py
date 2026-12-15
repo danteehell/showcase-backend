@@ -272,7 +272,7 @@ class QueueTests(TestCase):
                          {"partner", "customer"})
 
     def test_plan(self):
-        from users.models import Specialty, StudyProfile
+        from users.models import Specialty, EducationalProgram
         from .test_submission import valid_details
 
         self.version.details = valid_details()
@@ -320,7 +320,7 @@ class QueueTests(TestCase):
         self.assertContains(page, "Исходная заявка")
         self.assertContains(page, "История версии", count=2)
         self.assertEqual(sum(self.case.agreed["profile_seats"].values()), 5)
-        expected = set(StudyProfile.objects.filter(
+        expected = set(EducationalProgram.objects.filter(
             pk__in=list(self.case.agreed["profile_seats"])
         ).values_list("specialty_id", flat=True))
         self.assertEqual(self.case.agreed["specialties"], sorted(expected))

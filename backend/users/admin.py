@@ -23,7 +23,7 @@ from .models import (
     Specialty,
     StudentProfile,
     StudentProxy,
-    StudyProfile,
+    EducationalProgram,
     User,
 )
 
@@ -95,7 +95,7 @@ class SpecialtyAdmin(NoActionsAdminMixin, ModelAdmin):
 
     def get_readonly_fields(self, request, obj=None):
         # Existing quota keys include this value.
-        if obj and obj.studyprofile_set.exists():
+        if obj and obj.educationalprogram_set.exists():
             return ("code",)
         return super().get_readonly_fields(request, obj)
 
@@ -115,20 +115,18 @@ class FacultyAdmin(NoActionsAdminMixin, ModelAdmin):
 
     def get_readonly_fields(self, request, obj=None):
         # Existing quota keys include this value.
-        if obj and obj.studyprofile_set.exists():
+        if obj and obj.educationalprogram_set.exists():
             return ("abbreviation",)
         return super().get_readonly_fields(request, obj)
 
 
-@admin.register(StudyProfile)
-class StudyProfileAdmin(NoActionsAdminMixin, ModelAdmin):
-    list_display = ("id", "name", "faculty", "specialty")
+@admin.register(EducationalProgram)
+class EducationalProgramAdmin(NoActionsAdminMixin, ModelAdmin):
+    list_display = ("name", "faculty", "specialty")
+    fields = ("faculty", "specialty", "name", "description")
     search_fields = ("name", "faculty__abbreviation", "specialty__code", "specialty__name")
     list_filter = ("faculty",)
     list_select_related = ("faculty", "specialty")
-
-    def get_readonly_fields(self, request, obj=None):
-        return ("id",) if obj else ()
 
     def has_delete_permission(self, request, obj=None):
         return False

@@ -1,13 +1,13 @@
 """Read the live academic catalog without querying during Django startup."""
-from users.models import StudyProfile
+from users.models import EducationalProgram
 
 
 def profiles():
-    return StudyProfile.objects.select_related("faculty", "specialty").order_by("id")
+    return EducationalProgram.objects.select_related("faculty", "specialty").order_by("id")
 
 
 def profile_ids():
-    return frozenset(StudyProfile.objects.values_list("id", flat=True))
+    return frozenset(EducationalProgram.objects.values_list("id", flat=True))
 
 
 def specialty_map():
@@ -59,6 +59,6 @@ def allocation_ids():
 
 def profile_prompt():
     rows = ["# Справочник профилей"]
-    for item in StudyProfile.objects.order_by("id"):
+    for item in EducationalProgram.objects.order_by("id"):
         rows.append(f"## {item.pk} {item.name}\n\n{item.description}")
     return "\n\n".join(rows)

@@ -139,21 +139,22 @@ class Specialty(models.Model):
         ordering = ["code"]
 
     def __str__(self):
-        return f"{self.code} - {self.name}"
+        return f"{self.code} {self.name}"
 
 
-class StudyProfile(models.Model):
-    id = models.PositiveIntegerField("Номер профиля", primary_key=True)
-    name = models.CharField("Название профиля", max_length=255)
+class EducationalProgram(models.Model):
+    id = models.AutoField(primary_key=True)
+    name = models.CharField("Название образовательной программы", max_length=255)
     description = models.TextField("Описание", blank=True)
     faculty = models.ForeignKey(Faculty, on_delete=models.PROTECT, verbose_name="Факультет",
                                 limit_choices_to={"abbreviation__isnull": False})
-    specialty = models.ForeignKey(Specialty, on_delete=models.PROTECT, verbose_name="Направление")
+    specialty = models.ForeignKey(Specialty, on_delete=models.PROTECT, verbose_name="Направление подготовки")
 
     class Meta:
+        db_table = "users_studyprofile"
         ordering = ["id"]
-        verbose_name = "Профиль подготовки"
-        verbose_name_plural = "Профили подготовки"
+        verbose_name = "Образовательная программа"
+        verbose_name_plural = "Образовательные программы"
 
     def __str__(self):
         return self.name

@@ -4,10 +4,32 @@ from django.db import connection
 from django.test import TestCase
 
 from applications.profile_catalog import profiles, specialty_map, profile_prompt
-from users.models import Faculty, LegacyQuota, Specialty, StudyProfile
+from users.models import Faculty, LegacyQuota, Specialty, EducationalProgram
 
 
 class CatalogTests(TestCase):
+    def test_program_admin(self):
+        from django.urls import reverse
+        from users.models import User
+
+        self.client.force_login(User.objects.create_user(email="admin@example.test", role="admin"))
+        first = profiles().first()
+        page = self.client.get(reverse("admin:users_educationalprogram_changelist"))
+        self.assertContains(page, "Образовательные программы")
+        self.assertNotContains(page, "Номер профиля")
+        self.assertNotIn("id", page.context["cl"].list_display)
+        self.assertContains(page, f"{first.specialty.code} {first.specialty.name}")
+        url = reverse("admin:users_educationalprogram_add")
+        self.assertNotContains(self.client.get(url), 'name="id"')
+        response = self.client.post(url, {
+            "faculty": first.faculty_id, "specialty": first.specialty_id,
+            "name": "Новая программа", "description": "Описание программы", "_save": "1",
+        })
+        self.assertEqual(response.status_code, 302)
+        program = EducationalProgram.objects.get(name="Новая программа")
+        self.assertGreater(program.pk, 60)
+        self.assertEqual(program.description, "Описание программы")
+
     def test_all_faculties(self):
         mapping = specialty_map()
         self.assertEqual(len(mapping), 60)
@@ -19,8 +41,8 @@ class CatalogTests(TestCase):
     def test_reseed_preserves_live_catalog(self):
         profile = profiles().get(pk=1)
         Faculty.objects.filter(pk=profile.faculty_id).update(name="Новое название факультета")
-        StudyProfile.objects.filter(pk=1).update(name="Новый профиль")
-        models = (Faculty, Specialty, StudyProfile, LegacyQuota)
+        EducationalProgram.objects.filter(pk=1).update(name="Новый профиль")
+        models = (Faculty, Specialty, EducationalProgram, LegacyQuota)
         counts = [model.objects.count() for model in models]
         migration = import_module("users.migrations.0015_seed_profile_catalog").Migration
         with connection.cursor() as cursor:

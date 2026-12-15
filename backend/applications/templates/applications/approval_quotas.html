@@ -1,10 +1,10 @@
 <div id="quota-editor" class="mt-4 flex flex-col gap-3">
     <div class="flex flex-wrap items-center justify-between gap-2">
-        <h3 class="font-semibold text-important">Квоты по специальностям и профилям</h3>
+        <h3 class="font-semibold text-important">Квоты по направлениям подготовки и образовательным программам</h3>
         <output class="font-medium" aria-live="polite"></output>
     </div>
     <input type="search" class="border border-base-200 rounded-default px-3 py-2 dark:border-base-700 bg-transparent"
-           placeholder="Найти факультет, специальность или профиль" aria-label="Поиск по квотам">
+           placeholder="Найти факультет, направление или программу" aria-label="Поиск по квотам">
     <p hidden data-empty>Ничего не найдено</p>
     {% for faculty in quota_plan.quota_groups %}
     <details class="border border-base-200 dark:border-base-800 rounded-default" {% if faculty.expanded %}open{% endif %}>
