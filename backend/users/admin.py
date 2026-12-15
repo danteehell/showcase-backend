@@ -113,12 +113,6 @@ class FacultyAdmin(NoActionsAdminMixin, ModelAdmin):
     list_select_related = ("dean",)
     ordering = ("name",)
 
-    def get_readonly_fields(self, request, obj=None):
-        # Existing quota keys include this value.
-        if obj and obj.educationalprogram_set.exists():
-            return ("abbreviation",)
-        return super().get_readonly_fields(request, obj)
-
 
 @admin.register(EducationalProgram)
 class EducationalProgramAdmin(NoActionsAdminMixin, ModelAdmin):

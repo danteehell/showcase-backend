@@ -8,6 +8,23 @@ from users.models import Faculty, LegacyQuota, Specialty, EducationalProgram
 
 
 class CatalogTests(TestCase):
+    def test_faculty_rename_keeps_quotas(self):
+        from django.urls import reverse
+        from applications.profile_catalog import specialty_profiles
+        from users.models import User
+
+        self.client.force_login(User.objects.create_user(email="admin@example.test", role="admin"))
+        faculty = profiles().first().faculty
+        keys = specialty_profiles()
+        url = reverse("admin:users_faculty_change", args=[faculty.pk])
+        self.assertContains(self.client.get(url), 'name="abbreviation"')
+        for label in ("ФГИК", "ФГиИК"):
+            response = self.client.post(url, {"name": faculty.name, "abbreviation": label, "_save": "1"})
+            self.assertEqual(response.status_code, 302)
+            faculty.refresh_from_db()
+            self.assertEqual(faculty.abbreviation, label)
+            self.assertEqual(specialty_profiles(), keys)
+
     def test_program_admin(self):
         from django.urls import reverse
         from users.models import User

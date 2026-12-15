@@ -38,7 +38,7 @@ def faculties_with_specialties():
         })
         direction = group["specialties"].setdefault(specialty.pk, {
             "code": specialty.code, "name": specialty.name,
-            "quota_id": f"specialty:{faculty.abbreviation}:{specialty.code}", "profiles": [],
+            "quota_id": f"specialty:{faculty.quota_code or faculty.abbreviation}:{specialty.code}", "profiles": [],
         })
         direction["profiles"].append({**_profile(item), "quota_id": f"profile:{item.pk}"})
     return [{**group, "specialties": list(group["specialties"].values())} for group in groups.values()]

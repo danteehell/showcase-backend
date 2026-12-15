@@ -1,4 +1,5 @@
 from django.contrib.auth.models import AbstractUser, BaseUserManager
+from django.core.exceptions import ValidationError
 from django.db import models
 
 
@@ -91,6 +92,8 @@ class User(AbstractUser):
 
 
 class Faculty(models.Model):
+    # Preserve the key used by existing drafts and submitted quotas.
+    quota_code = models.CharField(max_length=32, unique=True, null=True, editable=False)
     abbreviation = models.CharField("Аббревиатура", max_length=32, unique=True, null=True, blank=True)
     name = models.CharField(
         max_length=255, unique=True, verbose_name="Название факультета"
@@ -109,6 +112,20 @@ class Faculty(models.Model):
         verbose_name = "Факультет"
         verbose_name_plural = "Факультеты"
         ordering = ["name"]
+
+    def clean(self):
+        super().clean()
+        if not self.abbreviation and self.pk and self.educationalprogram_set.exists():
+            raise ValidationError({"abbreviation": "Укажите аббревиатуру факультета с образовательными программами."})
+        if self.abbreviation and Faculty.objects.exclude(pk=self.pk).filter(quota_code=self.abbreviation).exists():
+            raise ValidationError({"abbreviation": "Эта аббревиатура уже используется в квотах другого факультета."})
+
+    def save(self, *args, **kwargs):
+        if not self.quota_code and self.abbreviation:
+            self.quota_code = self.abbreviation
+            if kwargs.get("update_fields") is not None:
+                kwargs["update_fields"] = {*kwargs["update_fields"], "quota_code"}
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name
