@@ -102,6 +102,7 @@ class SpecialtyAdmin(NoActionsAdminMixin, ModelAdmin):
 
 @admin.register(Faculty)
 class FacultyAdmin(NoActionsAdminMixin, ModelAdmin):
+    fields = ("name", "abbreviation", "dean")
     list_display = ("name", "abbreviation", "dean")
     search_fields = (
         "name",

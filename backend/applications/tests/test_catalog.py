@@ -17,7 +17,8 @@ class CatalogTests(TestCase):
         faculty = profiles().first().faculty
         keys = specialty_profiles()
         url = reverse("admin:users_faculty_change", args=[faculty.pk])
-        self.assertContains(self.client.get(url), 'name="abbreviation"')
+        form = self.client.get(url).context["adminform"].form
+        self.assertEqual(list(form.fields), ["name", "abbreviation", "dean"])
         for label in ("ФГИК", "ФГиИК"):
             response = self.client.post(url, {"name": faculty.name, "abbreviation": label, "_save": "1"})
             self.assertEqual(response.status_code, 302)
