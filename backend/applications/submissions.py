@@ -38,7 +38,7 @@ def submit_application(session_key, application_id, match_id, fields, selected_p
         return {"error": "Заявка не найдена."}, 404
 
     try:
-        details = submission_details(details)
+        details = submission_details(details, allow_academic_year=revision and revision.has_academic_year())
     except ValidationError as error:
         return {"errors": error.message_dict}, 400
 

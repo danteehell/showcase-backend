@@ -5,7 +5,7 @@ from django.views.decorators.http import require_GET
 from .models import Approval, ApprovalDecision
 from .author_access import has_access
 from .forms import ApplicationFieldsForm
-from .intake import PartnerForm, quota_catalog, SECTIONS
+from .intake import PartnerForm, allow_year, quota_catalog, SECTIONS
 from .profile_catalog import faculties_with_specialties
 
 
@@ -116,9 +116,12 @@ def application_page(request, approval_id=None):
             version__approval=approval, version__number=approval.number, action=ApprovalDecision.Action.RETURN,
         ).last()
 
+    sections = {f"{name}_form": intake_form(name, form) for name, form in SECTIONS.items()}
+    if approval and approval.has_academic_year():
+        allow_year(sections["project_form"])
     return render(request, "applications/page.html", {
         "form": application_form(),
-        **{f"{name}_form": intake_form(name, form) for name, form in SECTIONS.items()},
+        **sections,
         "partner_form": intake_form("partner", PartnerForm, prefix="partner-__index__"),
         "legacy_quota_rows": [row for row in quota_catalog() if row["id"] != "any"],
         "faculties": picker_faculties(),

@@ -17,7 +17,7 @@ from .author_access import send_author_link
 from .decision_forms import DecisionForm, decision_labels
 from .matching import matching_panels
 from .models import Approval
-from .review_plan import PlanForm, head_label, quota_labels
+from .review_plan import PlanForm, head_label
 from .snapshot import snapshot_sections
 
 
@@ -77,7 +77,7 @@ class ApprovalAdmin(ModelAdmin):
             return redirect(request.path)
         if request.method == "POST" and not can_decide(request.user, approval):
             raise PermissionDenied
-        versions = list(approval.versions.prefetch_related("decisions", "contacts"))
+        versions = list(approval.versions.select_related("author_version").prefetch_related("decisions", "contacts", "organizations"))
         marker = approval_marker(approval, versions[0] if versions else None)
         operation = request.POST.get("operation")
         forms = {}
@@ -126,10 +126,7 @@ class ApprovalAdmin(ModelAdmin):
         matches = {key: form for key, _, form in panels if hasattr(form, "confirmed")}
         for index, version in enumerate(versions):
             version.sections = snapshot_sections(version, plan, matches) if index == 0 else snapshot_sections(version)
-        quotas = approval.agreed.get("quotas", {})
-        labels = dict(quota_labels()) if quotas else {}
         context = {
-            "agreed_quotas": [(labels.get(key, key), count) for key, count in quotas.items()],
             **self.admin_site.each_context(request),
             "title": f"Заявка №{approval.application.application_number} · {approval.get_stage_display()}",
             "opts": self.model._meta,

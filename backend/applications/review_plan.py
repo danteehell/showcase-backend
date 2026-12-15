@@ -12,7 +12,7 @@ from .approval import Action, Stage, decide, initial_parameters, last_decision_i
 from .intake import type_choices, theme_choices
 from .matching import missing_matches
 from .profile_catalog import faculties_with_specialties, specialty_map
-from .seat_allocation import allocation_state
+from .seat_allocation import allocation_state, quota_counts
 
 
 def quota_labels():
@@ -104,14 +104,18 @@ def confirm_plan(case, version, plan):
     head = direction_heads().select_for_update().filter(pk=plan["head"]).first()
     if not head:
         raise ValidationError("Выберите действующего руководителя направления.")
-    previous = case.agreed or {**initial_parameters(version), "quotas": version.details.get("quotas")}
+    previous = initial_parameters(version)
+    previous["seats"] = int(previous["seats"])
+    duration = version.details.get("project", {}).get("duration")
+    previous["duration"] = "one_semester" if duration == "semester" else duration
+    previous["quotas"] = quota_counts(version.details.get("quotas", {}))[0]
     old = case.head
     case.direction = None
     case.head = head
     case.agreed = plan
-    apply_plan(case.application, plan)
+    apply_plan(case.application, plan, version.details)
     changes = {key: {"before": previous.get(key), "after": value} for key, value in plan.items()
-               if key != "head" and previous.get(key) != value}
+               if key in previous and previous[key] != value}
     if old != head:
         changes["Руководитель направления"] = {"before": head_label(old) if old else "—", "after": head_label(head)}
     return changes

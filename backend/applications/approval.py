@@ -61,7 +61,7 @@ def can_decide(user, approval):
     return approval.stage != Stage.DEPARTMENT or approval.head_id == user.pk
 
 
-def append_version(approval, application, author_reply=""):
+def append_version(approval, application, author_reply="", *, original=None):
     from .profile_catalog import profiles as catalog_profiles
 
     selected = catalog_profiles().filter(pk__in=application.selected_profile_ids)
@@ -72,16 +72,23 @@ def append_version(approval, application, author_reply=""):
         }
         for item in selected
     ]
-    application.specialties.set({item.specialty_id for item in selected})
+    if original is None:
+        application.specialties.set({item.specialty_id for item in selected})
     approval.number += 1
     version = ApplicationVersion.objects.create(
         approval=approval, source=application, number=approval.number,
         catalog={"type": application.type.name if application.type else "", "theme": application.theme.name if application.theme else "",
                  "profiles": profiles, "allocation_key": application.allocation_key},
-        fields=application.fields, details=application.details,
+        author_version_id=(original.author_version_id or original.pk) if original else None,
+        fields=original.fields if original else application.fields, details=application.details,
         selected_profile_ids=application.selected_profile_ids, author_reply=author_reply,
-        submitted_at=application.submitted_at or application.created_at,
+        submitted_at=timezone.now() if original else (application.submitted_at or application.created_at),
     )
+    return version
+
+
+def begin_review(approval, application, author_reply=""):
+    version = append_version(approval, application, author_reply)
     approval.stage = Stage.CPD
     approval.department = None
     approval.direction = None
@@ -96,7 +103,7 @@ def record_submission(application, *, revision=None, author_reply=""):
         revision = Approval.objects.create(
             application=application, author_email=application.details["applicant"]["email"]
         )
-    return append_version(revision, application, author_reply)
+    return begin_review(revision, application, author_reply)
 
 
 def current_version(approval):
@@ -134,7 +141,7 @@ def decide(approval_id, user, expected_stage, expected_version, action, *,
         if archive_email and not approval.author_email:
             approval.author_email = archive_email
             approval.save(update_fields=["author_email"])
-        version = append_version(approval, approval.application)
+        version = begin_review(approval, approval.application)
     elif previous_stage in NEXT_STAGE and action in (Action.APPROVE, Action.RETURN, Action.REJECT):
         version = current_version(approval)
         if action in (Action.RETURN, Action.REJECT) and not reason:
@@ -144,6 +151,8 @@ def decide(approval_id, user, expected_stage, expected_version, action, *,
         if action == Action.APPROVE and previous_stage == Stage.CPD:
             from .review_plan import confirm_plan
             changes = confirm_plan(approval, version, parameters)
+            if any(key in changes for key in ("type", "theme", "duration", "seats", "quotas")):
+                version = append_version(approval, approval.application, original=version)
         if action == Action.RETURN:
             approval.stage = RETURN_STAGE[previous_stage]
             if approval.stage == Stage.RETURNED:
@@ -161,7 +170,7 @@ def decide(approval_id, user, expected_stage, expected_version, action, *,
             else:
                 item.status = item.Status.APPROVED
             item.save(update_fields=["status", "rejection_reason_choice", "rejection_reason_text", "updated_at"])
-        approval.save(update_fields=("stage", "direction", "head", "agreed", "revision_draft"))
+        approval.save(update_fields=("number", "stage", "direction", "head", "agreed", "revision_draft"))
     else:
         raise ValidationError("Действие недоступно на этом этапе.")
 

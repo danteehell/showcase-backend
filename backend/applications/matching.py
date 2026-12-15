@@ -20,13 +20,22 @@ def current_contact(contacts, target):
                  if item.target in (target, ContactMatch.Target.BOTH)), None)
 
 
+def match_history(version, model):
+    if not version.author_version_id:
+        return model.objects.filter(version=version)
+    return model.objects.filter(
+        version__approval_id=version.approval_id,
+        version__number__range=(version.author_version.number, version.number),
+    )
+
+
 def missing_matches(version):
-    contacts = list(version.contacts.order_by("-pk"))
+    contacts = list(match_history(version, ContactMatch).order_by("-pk"))
     for target in contact_targets(version):
         if not current_contact(contacts, target):
             message = "Привяжите заявителя." if target == ContactMatch.Target.APPLICANT else "Привяжите кандидата в руководители."
             yield forms.ValidationError(message, code="missing_match", params={"target": target.value})
-    positions = set(version.organizations.values_list("position", flat=True))
+    positions = set(match_history(version, OrganizationMatch).values_list("position", flat=True))
     partners = version.details.get("partners", [])
     if not partners:
         yield "В заявке нет партнёра или заказчика."
@@ -47,7 +56,7 @@ def matching_panels(version):
     users = User.objects.order_by("last_name", "first_name", "middle_name", "email")
     choices = [("", "Выберите учётную запись"), ("new", "Создать и привязать контакт без доступа к системе")]
     choices.extend((str(user.pk), person_label(user)) for user in users)
-    contacts = sorted(version.contacts.all(), key=lambda item: -item.pk)
+    contacts = list(match_history(version, ContactMatch).order_by("-pk"))
     for target in contact_targets(version):
         initial = current_contact(contacts, target)
         yield target.value, partial(ContactForm, target=target, choices=choices, initial=initial)
@@ -56,7 +65,7 @@ def matching_panels(version):
     if rows:
         partners = list(Partner.objects.order_by("name", "pk"))
         aliases = set(OrganizationMatch.objects.values_list("alias", "partner_id"))
-        previous = {m.position: m.partner_id for m in version.organizations.order_by("pk")}
+        previous = {m.position: m.partner_id for m in match_history(version, OrganizationMatch).order_by("pk")}
         for index in range(len(rows)):
             yield f"org_{index}", partial(
                 OrganizationForm, index=index, partners=partners, aliases=aliases, initial=previous.get(index),

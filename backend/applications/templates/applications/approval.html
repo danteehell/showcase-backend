@@ -11,10 +11,10 @@
         <a class="text-primary-600" href="{% url 'admin:applications_approval_changelist' %}">← Входящие заявки</a>
         {% if actions %}<a class="text-primary-600 font-medium" href="#decision">Перейти к решению ↓</a>{% endif %}
     </div>
-    <p>Руководитель направления · {{ assigned_head|default:"Не назначен" }}</p>
     {% for version in versions %}
     <details class="border border-base-200 rounded-default p-4 dark:border-base-800" {% if forloop.first %}open{% endif %}>
-        <summary class="font-semibold cursor-pointer">Версия {{ version.number }} · {{ version.submitted_at }}</summary>
+        <summary class="font-semibold cursor-pointer">Версия {{ version.number }} · {% if version.author_version_id %}Правки ЦПД{% elif version.number == 1 %}Исходная заявка{% else %}Доработка автора{% endif %} · {{ version.submitted_at }}</summary>
+        {% if forloop.first and assigned_head %}<p class="mt-4">Руководитель направления · {{ assigned_head }}</p>{% endif %}
         {% if plan and forloop.first %}
         <div id="project-parameters" class="mt-4 flex flex-wrap gap-4 text-primary-600 font-medium">
             <a href="#id_type">Тип, тематика и срок ↓</a>
@@ -52,19 +52,30 @@
         </section>
         {% endfor %}
         {% if version.author_reply %}<p>Ответ автора · {{ version.author_reply }}</p>{% endif %}
-        {% for decision in version.decisions.all %}
-            <p class="mt-4 font-semibold">{{ decision.created_at }} · {{ decision.actor_name }} · {{ decision.get_stage_display }} · {{ decision.get_action_display }}</p>
-            {{ decision.reason|linebreaks }}
-            {% for key, change in decision.changes.items %}
-                {% if key != "profile_seats" %}<p>{{ key }} · {{ change.before }} → {{ change.after }}</p>{% endif %}
-            {% endfor %}
-        {% endfor %}
+        <section class="mt-6">
+            <h2 class="bg-base-100 font-semibold px-3 py-2 rounded-default text-important dark:bg-white/[.02]">История версии</h2>
+            <ol class="mt-3">
+                <li class="px-3 py-2">{{ version.submitted_at }} · {% if version.author_version_id %}ЦПД изменил заявку{% elif version.number == 1 %}Автор подал заявку{% else %}Автор повторно подал заявку{% endif %}</li>
+                {% for decision in version.decisions.all %}
+                <li class="border-t border-dashed border-base-200 dark:border-base-800 px-3 py-2">
+                    <p>{{ decision.created_at }} · {{ decision.actor_name }} · {{ decision.get_stage_display }} · {{ decision.get_action_display }}</p>
+                    {% if decision.reason %}{{ decision.reason|linebreaks }}{% endif %}
+                    {% if decision.changed_fields %}<p>Изменены поля · {{ decision.changed_fields|join:", " }}</p>{% endif %}
+                </li>
+                {% endfor %}
+            </ol>
+        </section>
+        {% if version.contacts.all or version.organizations.all %}
+        <details class="mt-4 px-3">
+        <summary class="font-medium cursor-pointer">История сопоставлений</summary>
         {% for match in version.contacts.all %}
         <p>{{ match.actor }} · {{ match.created_at }} · {% if match.target != "leader" %}Заявитель — {{ match.applicant|default:"без аккаунта" }}{% endif %}{% if match.target == "both" %} · {% endif %}{% if match.target != "applicant" %}Кандидат — {{ match.leader|default:"без аккаунта" }}{% endif %}</p>
         {% endfor %}
         {% for match in version.organizations.all %}
         <p>{{ match.actor }} · {{ match.created_at }} · {{ match.alias }} → {{ match.partner }}</p>
         {% endfor %}
+        </details>
+        {% endif %}
     </details>
     {% endfor %}
     {% if resend %}
@@ -73,18 +84,6 @@
         <input type="hidden" name="version" value="{{ approval.number }}">
         <button class="text-primary-600" name="operation" value="resend">Отправить письмо повторно</button>
     </form>
-    {% endif %}
-    {% if approval.agreed %}
-    <h2>Согласованный план · {{ approval.agreed.seats }} мест</h2>
-    <p>{{ approval.application.type.name }} · {{ approval.application.theme.name }} · {{ approval.application.get_duration_display }}</p>
-    <p>{{ approval.application.specialties.all|join:", " }}</p>
-    <dl class="{% fieldset_rows_classes %}">
-        {% for label, count in agreed_quotas %}
-        <div class="flex justify-between gap-4 px-3 py-2 border-b border-dashed border-base-200 dark:border-base-800 last:border-b-0">
-            <dt>{{ label }}</dt><dd class="font-semibold text-important">{{ count }}</dd>
-        </div>
-        {% endfor %}
-    </dl>
     {% endif %}
     {% if actions %}
     <section id="decision" class="flex flex-col gap-4 border border-base-200 dark:border-base-800 rounded-default p-4">

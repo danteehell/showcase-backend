@@ -222,7 +222,20 @@ class QueueTests(TestCase):
         self.assertEqual(self.client.post(self.url, data).status_code, 302)
         self.case.refresh_from_db()
         self.assertEqual((self.case.stage, self.case.head), ("department", self.other))
-        self.assertContains(self.client.get(self.url), "Инициативный · IT · 1 семестр")
+        self.assertEqual(self.case.number, 2)
+        approved = self.case.versions.get(number=2)
+        self.assertEqual(approved.author_version, self.version)
+        self.assertEqual(approved.details["team"]["seats"], 5)
+        self.assertEqual(approved.details["quotas"]["any"], 2)
+        self.assertFalse(self.version.decisions.exists())
+        self.assertEqual(approved.decisions.get().actor, self.cpd)
+        self.assertEqual(self.client.post(self.url, data).status_code, 403)
+        self.assertEqual(self.case.versions.count(), 2)
+        page = self.client.get(self.url)
+        self.assertNotContains(page, "Согласованный план")
+        self.assertContains(page, "Правки ЦПД")
+        self.assertContains(page, "Исходная заявка")
+        self.assertContains(page, "История версии", count=2)
         self.assertEqual(sum(self.case.agreed["profile_seats"].values()), 5)
         expected = set(StudyProfile.objects.filter(
             pk__in=list(self.case.agreed["profile_seats"])
@@ -242,6 +255,45 @@ class QueueTests(TestCase):
         self.client.force_login(self.other)
         self.assertEqual(self.client.get(self.url).status_code, 200)
         self.assertEqual(self.decision(self.other, "approve").status_code, 302)
+
+        self.assertEqual(approved.decisions.count(), 2)
+
+    def test_versions_follow_content_not_routing(self):
+        from .test_submission import valid_details
+        from applications.approval import start_revision
+
+        self.version.details = valid_details()
+        self.version.details["quotas"] = {"profile:1": "25"}
+        self.version.save()
+        self.case.author_email = "author@example.test"
+        self.case.save()
+        self.client.post(self.url, {"operation": "applicant", "applicant": self.cpd.pk, "marker": self.open_cpd()})
+        self.client.post(self.url, {"operation": "org_0", "org_0": "new", "marker": self.open_cpd()})
+        data = {"operation": "plan", "type": "initiative", "theme": "it", "duration": "one_semester",
+                "seats": 25, "profile:1": 25, "head": self.other.pk}
+
+        def approve(number):
+            self.client.force_login(self.cpd)
+            data["marker"] = self.client.get(self.url).context["marker"]
+            self.assertEqual(self.client.post(self.url, data).status_code, 302)
+            self.case.refresh_from_db()
+            self.assertEqual(self.case.number, number)
+
+        approve(1)
+        self.decision(self.other, "return", reason="Срок")
+        data.update(duration="academic_year", theme="design")
+        approve(2)
+        self.assertEqual(self.version.decisions.count(), 2)
+        self.decision(self.other, "return", reason="Назначение")
+        data.update(head=self.head.pk)
+        approve(2)
+        self.decision(self.head, "return", reason="Бюджет")
+        self.decision(self.cpd, "return", reason="Уточнить")
+        draft = start_revision(self.case.pk, expected_version=2)
+        self.assertEqual(draft.details["project"]["duration"], "academic_year")
+        self.assertEqual(draft.details["project"]["theme"], "design")
+        self.assertEqual(self.case.versions.get(number=2).decisions.count(), 5)
+        self.assertEqual(self.case.versions.count(), 2)
 
     def decision(self, user, action, **kwargs):
         self.client.force_login(user)

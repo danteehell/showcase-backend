@@ -195,12 +195,18 @@ def draft_details(value):
     }
 
 
-def submission_details(value):
+def allow_year(form):
+    form.fields["duration"].choices = choices(("semester", "1 семестр"), ("academic_year", "Учебный год"))
+
+
+def submission_details(value, *, allow_academic_year=False):
     data = draft_details(value)
     errors = {}
 
     def check(prefix, form_class, values):
         form = form_class(values)
+        if prefix == "project" and allow_academic_year:
+            allow_year(form)
         if prefix == "leader" and values.get("mode") == "self":
             for name in tuple(form.fields):
                 if name != "mode":

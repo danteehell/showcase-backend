@@ -38,6 +38,8 @@ def snapshot_sections(version, plan=None, matches=None):
     description.append((fields["title"].label, version.fields.get("title")))
     if plan:
         description.append((ProjectForm.base_fields["duration"].label, plan["duration"]))
+    elif project.get("duration") == "academic_year":
+        description.append((ProjectForm.base_fields["duration"].label, "Учебный год"))
     else:
         description.extend(rows(ProjectForm, project, ("duration",)))
     description.extend(rows(ApplicationFieldsForm, version.fields, ("relevance", "problem", "goal", "tasks", "result")))

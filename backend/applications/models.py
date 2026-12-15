@@ -29,6 +29,9 @@ class DepartmentMember(models.Model):
 
 
 class Approval(models.Model):
+    def has_academic_year(self):
+        return self.versions.get(number=self.number).details.get("project", {}).get("duration") == "academic_year"
+
     class Stage(models.TextChoices):
         ARCHIVE = "archive", "Архив"
         CPD = "cpd", "ЦПД"
@@ -59,6 +62,8 @@ class Approval(models.Model):
 
 
 class ApplicationVersion(models.Model):
+    # CPD edits retain the author's contacts and their confirmed matches.
+    author_version = models.ForeignKey("self", null=True, editable=False, on_delete=models.PROTECT, related_name="+")
     approval = models.ForeignKey(Approval, on_delete=models.PROTECT, related_name="versions")
     source = models.ForeignKey("showcase.ProjectApplication", on_delete=models.PROTECT, related_name="submitted_versions")
     number = models.PositiveIntegerField()
@@ -93,6 +98,11 @@ class ApprovalDecision(models.Model):
     department = models.ForeignKey(Department, null=True, on_delete=models.PROTECT)
     changes = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def changed_fields(self):
+        labels = {"type": "тип", "theme": "тематика", "duration": "срок", "seats": "число мест", "quotas": "квоты"}
+        return [label for key, label in labels.items() if key in self.changes and self.version.author_version_id]
 
     class Meta:
         ordering = ("created_at", "pk")
