@@ -8,6 +8,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('showcase', '0026_align_project_contact_lengths'),
+        ('tasks', '0009_alter_task_required_specialty'),
     ]
 
     operations = [
