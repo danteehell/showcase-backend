@@ -47,7 +47,15 @@ class AutosaveTests(TransactionTestCase):
         self.assertNotEqual(old, self.client.session.session_key)
         self.assertContains(self.client.get("/"), "Выберите черновик")
         self.client.post(f"{url}choose/{guest['id']}/")
+        guest["details"]["applicant"]["name"] = "Alex"
         self.assertEqual(self.client.get(url).json()["application"], guest)
+        page = self.client.get("/")
+        self.assertContains(page, 'name="applicant-name"')
+        self.assertTrue(page.context["applicant_form"]["name"].field.widget.attrs["readonly"])
+        payload["application_id"] = guest["id"]
+        payload["details"]["applicant"]["email"] = "new@example.test"
+        saved = self.client.post(url + "details/", payload, content_type="application/json").json()
+        self.assertEqual(saved["application"]["details"]["applicant"], {"name": "Alex", "email": "new@example.test"})
         self.assertEqual(user.project_applications.count(), 2)
         self.client.logout()
         self.assertIsNone(self.client.get(url).json()["application"])

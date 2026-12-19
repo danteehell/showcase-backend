@@ -385,7 +385,7 @@ class SubmissionTests(TestCase):
         from showcase.models import Project
 
         if logged_in:
-            owner = User.objects.create_user(email="owner@example.test")
+            owner = User.objects.create_user(email="owner@example.test", first_name="Анна", last_name="Иванова")
             self.client.force_login(owner)
         self.review(self.fields)
         payload = self.payload(self.match())
@@ -428,6 +428,11 @@ class SubmissionTests(TestCase):
         self.assertEqual((case.number, case.stage, case.author_email), (2, "cpd", "author@example.com"))
         self.assertFalse(Project.objects.exists())
         application.refresh_from_db()
+        from applications.matching import confirmed_matches
+        for version in case.versions.all():
+            self.assertEqual(confirmed_matches(version)[0].get("applicant"), owner.pk if logged_in else None)
+            if logged_in:
+                self.assertEqual(version.details["applicant"]["name"], "Иванова Анна")
         self.assertEqual(application.preliminary_budget, 1800)
         self.assertEqual(case.versions.get(number=1).details["project"]["budget"], 0)
         self.assertEqual(author.get(link).url, reverse("author_request_link"))
