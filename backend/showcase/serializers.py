@@ -6,10 +6,11 @@ from django.db import transaction
 from .models import (
     Project,
     ProjectPartner,
-    FilterCategory,
-    FilterOption,
     ProjectApplication,
     ProjectListItem,
+    ProjectType,
+    ProjectTheme,
+    ProjectLocation,
 )
 
 
@@ -17,12 +18,12 @@ class ProjectApplicationSerializer(serializers.ModelSerializer):
     applicant_email = serializers.ReadOnlyField(source="applicant.email")
 
     type = serializers.PrimaryKeyRelatedField(
-        queryset=FilterOption.objects.filter(category__name="Тип"),
+        queryset=ProjectType.objects.all(),
         required=False,
         allow_null=True,
     )
     theme = serializers.PrimaryKeyRelatedField(
-        queryset=FilterOption.objects.filter(category__name="Тематика"),
+        queryset=ProjectTheme.objects.all(),
         required=False,
         allow_null=True,
     )
@@ -64,7 +65,6 @@ class ProjectApplicationSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
 
-        # Preserve the original student API limits independently of intake fields.
         extra_kwargs = {
             "preliminary_budget": {"max_digits": 12},
             "phone": {"max_length": 30},
@@ -84,30 +84,6 @@ class ProjectApplicationSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
-
-    def validate(self, attrs):
-        errors = {}
-
-        expected_categories = {
-            "type": "Тип",
-            "theme": "Тематика",
-        }
-
-        for field, category_name in expected_categories.items():
-            option = attrs.get(
-                field,
-                getattr(self.instance, field, None) if self.instance else None,
-            )
-
-            if option and option.category.name != category_name:
-                errors[field] = (
-                    f"Выберите опцию из категории «{category_name}»."
-                )
-
-        if errors:
-            raise serializers.ValidationError(errors)
-
-        return attrs
 
 
 class ProjectListItemSerializer(serializers.ModelSerializer):
@@ -139,9 +115,7 @@ class ProjectSerializer(serializers.ModelSerializer):
 
     type_id = serializers.PrimaryKeyRelatedField(
         source="type",
-        queryset=FilterOption.objects.select_related("category").filter(
-            category__name="Тип"
-        ),
+        queryset=ProjectType.objects.all(),
         required=False,
         allow_null=True,
         write_only=True,
@@ -155,9 +129,7 @@ class ProjectSerializer(serializers.ModelSerializer):
 
     theme_id = serializers.PrimaryKeyRelatedField(
         source="theme",
-        queryset=FilterOption.objects.select_related("category").filter(
-            category__name="Тематика"
-        ),
+        queryset=ProjectTheme.objects.all(),
         required=False,
         allow_null=True,
         write_only=True,
@@ -177,52 +149,23 @@ class ProjectSerializer(serializers.ModelSerializer):
         write_only=True,
     )
 
-    campus = serializers.CharField(
-        source="campus.name",
+    location = serializers.CharField(
+        source="location.name",
         read_only=True,
         allow_null=True,
     )
 
-    campus_id = serializers.PrimaryKeyRelatedField(
-        source="campus",
-        queryset=FilterOption.objects.select_related("category").filter(
-            category__name="Локация"
-        ),
+    location_id = serializers.PrimaryKeyRelatedField(
+        source="location",
+        queryset=ProjectLocation.objects.all(),
         required=False,
         allow_null=True,
         write_only=True,
     )
 
-    courses = serializers.SlugRelatedField(
-        many=True,
-        read_only=True,
-        slug_field="name",
-    )
-
-    course_ids = serializers.PrimaryKeyRelatedField(
-        source="courses",
-        many=True,
-        queryset=FilterOption.objects.select_related("category").filter(
-            category__name="Курс"
-        ),
+    courses = serializers.ListField(
+        child=serializers.IntegerField(min_value=1, max_value=6),
         required=False,
-        write_only=True,
-    )
-
-    difficulty = serializers.CharField(
-        source="difficulty.name",
-        read_only=True,
-        allow_null=True,
-    )
-
-    difficulty_id = serializers.PrimaryKeyRelatedField(
-        source="difficulty",
-        queryset=FilterOption.objects.select_related("category").filter(
-            category__name="Сложность"
-        ),
-        required=False,
-        allow_null=True,
-        write_only=True,
     )
 
     @transaction.atomic
@@ -289,13 +232,10 @@ class ProjectSerializer(serializers.ModelSerializer):
             "theme_id",
             "specialties",
             "specialty_ids",
-            "campus",
-            "campus_id",
+            "location",
+            "location_id",
             "location_address",
             "courses",
-            "course_ids",
-            "difficulty",
-            "difficulty_id",
             "partner",
             "partner_id",
             "curator",
@@ -331,38 +271,6 @@ class ProjectSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         errors = {}
 
-        expected_categories = {
-            "type": "Тип",
-            "theme": "Тематика",
-            "campus": "Локация",
-            "difficulty": "Сложность",
-        }
-
-        for field, category_name in expected_categories.items():
-            option = attrs.get(
-                field,
-                getattr(self.instance, field, None) if self.instance else None,
-            )
-
-            if option and option.category.name != category_name:
-                errors[f"{field}_id"] = (
-                    f"Выберите опцию из категории «{category_name}»."
-                )
-
-        courses = attrs.get("courses")
-
-        if courses is None:
-            courses = (
-                self.instance.courses.all()
-                if self.instance
-                else []
-            )
-
-        if any(course.category.name != "Курс" for course in courses):
-            errors["course_ids"] = (
-                "Все выбранные опции должны относиться к категории «Курс»."
-            )
-
         curator = attrs.get(
             "curator",
             getattr(self.instance, "curator", None) if self.instance else None,
@@ -375,30 +283,6 @@ class ProjectSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(errors)
 
         return attrs
-
-
-class FilterOptionSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = FilterOption
-        fields = [
-            "id",
-            "name",
-        ]
-
-
-class FilterCategorySerializer(serializers.ModelSerializer):
-    options = FilterOptionSerializer(
-        many=True,
-        read_only=True,
-    )
-
-    class Meta:
-        model = FilterCategory
-        fields = [
-            "id",
-            "name",
-            "options",
-        ]
 
 
 class PartnerSerializer(serializers.ModelSerializer):

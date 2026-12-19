@@ -23,8 +23,9 @@ from users.admin_permissions import (
 from .models import (
     Project,
     ProjectPartner,
-    FilterCategory,
-    FilterOption,
+    ProjectType,
+    ProjectTheme,
+    ProjectLocation,
     ProjectApplication,
     ProjectEnrollment,
     ProjectListItem,
@@ -36,6 +37,9 @@ logger = logging.getLogger(__name__)
 admin.site.site_header = "Управление проектами"
 admin.site.site_title = "Управление проектами"
 admin.site.index_title = "Панель управления"
+
+
+COURSE_CHOICES = [(str(i), f"{i} курс") for i in range(1, 7)]
 
 
 def get_student_profile(student):
@@ -177,62 +181,47 @@ class ProjectEnrollmentInline(TabularInline):
         return get_student_course(obj.student)
 
 
-class FilterOptionInline(TabularInline):
-    model = FilterOption
-    extra = 0
-    fields = ("name", "is_active")
-    show_change_link = True
-    verbose_name = "Опция"
-    verbose_name_plural = "Опции категории"
-
-
-@admin.register(FilterCategory)
-class FilterCategoryAdmin(AdminOnlyMixin, ModelAdmin):
+class LookupAdmin(AdminOnlyMixin, ModelAdmin):
     actions = None
 
     list_display = (
         "name",
-        "options_count",
+        "slug",
         "is_active",
+        "is_visible_in_filter",
+        "sort_order",
     )
 
-    list_editable = ("is_active",)
-    list_filter = ("is_active",)
-    search_fields = ("name",)
-    ordering = ("name",)
-    inlines = (FilterOptionInline,)
-    list_per_page = 30
-
-    def get_queryset(self, request):
-        return super().get_queryset(request).annotate(
-            _options_count=Count("options", distinct=True)
-        )
-
-    @admin.display(
-        description="Количество опций",
-        ordering="_options_count",
-    )
-    def options_count(self, obj):
-        return obj._options_count
-
-
-@admin.register(FilterOption)
-class FilterOptionAdmin(AdminOnlyMixin, ModelAdmin):
-    actions = None
-
-    list_display = (
-        "name",
-        "category",
+    list_editable = (
         "is_active",
+        "is_visible_in_filter",
+        "sort_order",
     )
 
-    list_editable = ("is_active",)
-    list_filter = ("category", "is_active")
-    search_fields = ("name", "category__name")
-    autocomplete_fields = ("category",)
-    list_select_related = ("category",)
-    ordering = ("category__name", "name")
+    list_filter = (
+        "is_active",
+        "is_visible_in_filter",
+    )
+
+    search_fields = ("name", "slug")
+    prepopulated_fields = {"slug": ("name",)}
+    ordering = ("sort_order", "name")
     list_per_page = 50
+
+
+@admin.register(ProjectType)
+class ProjectTypeAdmin(LookupAdmin):
+    pass
+
+
+@admin.register(ProjectTheme)
+class ProjectThemeAdmin(LookupAdmin):
+    pass
+
+
+@admin.register(ProjectLocation)
+class ProjectLocationAdmin(LookupAdmin):
+    pass
 
 
 @admin.register(ProjectApplication)
@@ -482,6 +471,20 @@ class ProjectPartnerInline(AdminOnlyMixin, TabularInline):
 
 class ProjectAdminForm(forms.ModelForm):
     support_kinds = support_field()
+    courses = forms.MultipleChoiceField(
+        choices=COURSE_CHOICES,
+        widget=forms.CheckboxSelectMultiple,
+        required=False,
+        label="Курсы студентов",
+    )
+
+    def clean_courses(self):
+        return [int(v) for v in self.cleaned_data["courses"]]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance and self.instance.pk:
+            self.initial["courses"] = [str(c) for c in (self.instance.courses or [])]
 
 
 @admin.register(Project)
@@ -489,7 +492,7 @@ class ProjectAdmin(ModelAdmin):
     form = ProjectAdminForm
     readonly_preprocess_fields = {
         field: lambda value: value or admin.site.empty_value_display
-        for field in ("specialties", "courses")
+        for field in ("specialties",)
     }
 
     @admin.display(description="Организации")
@@ -525,8 +528,7 @@ class ProjectAdmin(ModelAdmin):
         "internship",
         ("type", AutocompleteSelectFilter),
         ("theme", AutocompleteSelectFilter),
-        "campus",
-        "difficulty",
+        "location",
         "organizations__partner",
         ("curator", AutocompleteSelectFilter),
         ("specialties", AutocompleteSelectMultipleFilter),
@@ -552,9 +554,7 @@ class ProjectAdmin(ModelAdmin):
         "type",
         "theme",
         "specialties",
-        "campus",
-        "courses",
-        "difficulty",
+        "location",
         "curator",
     )
 
@@ -565,8 +565,7 @@ class ProjectAdmin(ModelAdmin):
     list_select_related = (
         "type",
         "theme",
-        "campus",
-        "difficulty",
+        "location",
         "curator",
     )
 
@@ -671,13 +670,11 @@ class ProjectAdmin(ModelAdmin):
             .select_related(
                 "type",
                 "theme",
-                "campus",
-                "difficulty",
+                "location",
                 "curator",
             )
             .prefetch_related(
                 "specialties",
-                "courses",
                 "organizations__partner",
                 "list_items",
                 Prefetch(
@@ -728,7 +725,7 @@ class ProjectAdmin(ModelAdmin):
                 "fields": ("specialties", "spots_remaining", "enrollment_summary"),
             }),
             ("Параметры витрины", {
-                "fields": ("short_description", "difficulty", "courses", "campus",
+                "fields": ("short_description", "courses", "location",
                            "location_address", *flags),
                 "classes": ("project-showcase",),
             }),
@@ -770,8 +767,7 @@ class ProjectAdmin(ModelAdmin):
                 "internship",
                 "type",
                 "theme",
-                "campus",
-                "difficulty",
+                "location",
             )
 
         return super().get_list_filter(request)
@@ -1272,20 +1268,24 @@ def dashboard_callback(request, context):
                 [
                     _dashboard_item(
                         request,
-                        "showcase.filtercategory",
-                        "Категории фильтров",
-                        (
-                            "Категории параметров "
-                            "поиска проектов"
-                        ),
-                        "filter_alt",
+                        "showcase.projecttype",
+                        "Типы проектов",
+                        "Справочник типов проектов",
+                        "category",
                     ),
                     _dashboard_item(
                         request,
-                        "showcase.filteroption",
-                        "Опции фильтров",
-                        "Значения фильтров витрины",
-                        "tune",
+                        "showcase.projecttheme",
+                        "Тематики проектов",
+                        "Справочник тематик проектов",
+                        "label",
+                    ),
+                    _dashboard_item(
+                        request,
+                        "showcase.projectlocation",
+                        "Локации",
+                        "Справочник локаций проектов",
+                        "location_on",
                     ),
                 ],
             ),

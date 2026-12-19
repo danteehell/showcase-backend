@@ -13,15 +13,14 @@ from rest_framework.response import Response
 from users.models import Specialty
 from users.permissions import IsAdminOrCurator
 
+from .filters import FILTERS
 from .models import (
     Project,
-    FilterCategory,
     ProjectApplication,
     ProjectEnrollment,
     ProjectListItem,
 )
 from .serializers import (
-    FilterCategorySerializer,
     ProjectApplicationSerializer,
     ProjectSerializer,
 )
@@ -31,18 +30,22 @@ logger = logging.getLogger(__name__)
 User = get_user_model()
 
 
+COURSE_CHOICES = [
+    {"id": i, "name": f"{i} курс", "slug": str(i)}
+    for i in range(1, 7)
+]
+
+
 def get_project_queryset():
     return (
         Project.objects.published().select_related(
             "type",
             "theme",
-            "campus",
-            "difficulty",
+            "location",
             "curator",
         )
         .prefetch_related(
             "specialties",
-            "courses",
             "organizations__partner",
             "list_items",
         )
@@ -95,7 +98,9 @@ class ProjectApplicationViewSet(viewsets.ModelViewSet):
         if not user.is_authenticated:
             return ProjectApplication.objects.none()
 
-        queryset = ProjectApplication.objects.filter(intake_status__isnull=True).select_related(
+        queryset = ProjectApplication.objects.filter(
+            intake_status__isnull=True
+        ).select_related(
             "applicant",
             "type",
             "theme",
@@ -364,10 +369,8 @@ class ProjectListAPI(views.APIView):
             "type": "type_id",
             "theme": "theme_id",
             "specialty": "specialties__id",
-            "course": "courses__id",
-            "difficulty": "difficulty_id",
             "partner": "organizations__partner_id",
-            "campus": "campus_id",
+            "location": "location_id",
         }
 
         try:
@@ -379,8 +382,12 @@ class ProjectListAPI(views.APIView):
                         **{f"{field}__in": values}
                     )
 
-                    if parameter in {"specialty", "course", "partner"}:
+                    if parameter in {"specialty", "partner"}:
                         projects = projects.distinct()
+
+            course_values = parse_positive_id_list(request, "course")
+            if course_values:
+                projects = projects.filter(courses__overlap=course_values)
 
         except ValueError as exc:
             return Response(
@@ -514,24 +521,29 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
 class FiltersViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [AllowAny]
-
-    queryset = FilterCategory.objects.prefetch_related(
-        "options"
-    ).order_by("name")
-
-    serializer_class = FilterCategorySerializer
+    serializer_class = None
 
     def list(self, request, *args, **kwargs):
-        queryset = self.get_queryset()
+        data = {}
 
-        serializer = self.get_serializer(
-            queryset,
-            many=True,
-        )
+        for item in FILTERS:
+            options = item["model"].objects.filter(
+                is_visible_in_filter=True
+            ).order_by("sort_order", "name")
 
-        data = {
-            category["name"]: category
-            for category in serializer.data
+            data[item["name"]] = {
+                "id": item["field"],
+                "name": item["name"],
+                "options": [
+                    {"id": o.pk, "name": o.name, "slug": o.slug}
+                    for o in options
+                ],
+            }
+
+        data["Курс"] = {
+            "id": "course",
+            "name": "Курс",
+            "options": COURSE_CHOICES,
         }
 
         specialties = Specialty.objects.order_by("code").values(
@@ -582,14 +594,12 @@ class ProjectEnrollmentAPI(views.APIView):
                 "project",
                 "project__type",
                 "project__theme",
-                "project__campus",
-                "project__difficulty",
+                "project__location",
                 "project__curator",
             )
             .prefetch_related(
                 "project__organizations__partner",
                 "project__specialties",
-                "project__courses",
                 "project__list_items",
             )
             .order_by("-created_at", "-pk")

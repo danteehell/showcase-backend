@@ -1,6 +1,11 @@
-from showcase.models import FilterOption
+from django.apps import apps
 
-CATEGORIES = {"type": "Тип", "theme": "Тематика"}
+
+CATEGORIES = {
+    "type": "showcase.ProjectType",
+    "theme": "showcase.ProjectTheme",
+}
+
 LEGACY_KEYS = {
     "Научный": "scientific", "Индустриальный": "industrial", "Инициативный": "initiative",
     "Стратегический": "strategic", "IT": "it", "Дизайн": "design", "Мультимедиа": "multimedia",
@@ -9,11 +14,17 @@ LEGACY_KEYS = {
 }
 
 
+def _lookup_model(field):
+    return apps.get_model(CATEGORIES[field])
+
+
+def _key(item):
+    return item.slug or LEGACY_KEYS.get(item.name, str(item.pk))
+
+
 def directory(field):
-    entries = FilterOption.objects.filter(
-        category__name=CATEGORIES[field], category__is_active=True, is_active=True
-    ).order_by("pk")
-    return {LEGACY_KEYS.get(item.name, str(item.pk)): item for item in entries}
+    entries = _lookup_model(field).objects.filter(is_active=True).order_by("pk")
+    return {_key(item): item for item in entries}
 
 
 def options(field):

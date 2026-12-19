@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
+    "django.contrib.postgres",
     "django.contrib.staticfiles",
     "rest_framework",
     "applications",
@@ -527,20 +528,26 @@ UNFOLD = {
                 "separator": True,
                 "collapsible": True,
                 "items": [
-                    {
-                        "title": _("Категории фильтров"),
-                        "icon": "filter_alt",
-                        "link": reverse_lazy("admin:showcase_filtercategory_changelist"),
-                        "permission": is_admin_user,
+                            {
+                                "title": _("Типы проектов"),
+                                "icon": "category",
+                                "link": reverse_lazy("admin:showcase_projecttype_changelist"),
+                                "permission": is_admin_user,
+                            },
+                            {
+                                "title": _("Тематики проектов"),
+                                "icon": "label",
+                                "link": reverse_lazy("admin:showcase_projecttheme_changelist"),
+                                "permission": is_admin_user,
+                            },
+                            {
+                                "title": _("Локации"),
+                                "icon": "location_on",
+                                "link": reverse_lazy("admin:showcase_projectlocation_changelist"),
+                                "permission": is_admin_user,
+                            },
+                        ],
                     },
-                    {
-                        "title": _("Опции фильтров"),
-                        "icon": "tune",
-                        "link": reverse_lazy("admin:showcase_filteroption_changelist"),
-                        "permission": is_admin_user,
-                    },
-                ],
-            },
             {
                 "title": _("История действий"),
                 "separator": True,

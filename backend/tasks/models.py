@@ -130,11 +130,11 @@ class Task(models.Model):
         help_text="Пусто — без верхней границы",
     )
     required_specialty = models.ForeignKey(
-        "showcase.FilterOption",
+        "users.Specialty",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        limit_choices_to={"category__name": "Специальность"},
+        related_name="required_tasks",
         verbose_name="Требуемая специальность",
     )
     removed_at = models.DateTimeField(

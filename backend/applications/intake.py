@@ -56,7 +56,7 @@ def theme_choices():
 class ProjectForm(forms.Form):
     type = IntakeChoiceField(label="Тип проекта", choices=type_choices)
     theme = IntakeChoiceField(label="Тематика проекта", choices=theme_choices)
-    duration = IntakeChoiceField(label="Срок реализации проекта", choices=choices(("semester", "1 семестр")))
+    duration = IntakeChoiceField(label="Срок реализации проекта", choices=(("semester", "Один семестр"),("academic_year", "Учебный год"),))
     budget = forms.IntegerField(
         label="Предварительный бюджет проекта, руб.", min_value=0, max_value=10**12,
         error_messages={"invalid": "Укажите бюджет целым числом рублей."},
