@@ -3,6 +3,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .approval import Stage, record_submission
+from .ownership import with_applicant_name
 from .intake import submission_details
 from .llm_operations import Status, expire_running_calls
 from showcase.models import ProjectApplication
@@ -38,6 +39,7 @@ def submit_application(session_key, application_id, match_id, fields, selected_p
         return {"error": "Заявка не найдена."}, 404
 
     try:
+        details = with_applicant_name(details, application.applicant)
         details = submission_details(details, allow_academic_year=revision and revision.has_academic_year())
     except ValidationError as error:
         return {"errors": error.message_dict}, 400

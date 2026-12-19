@@ -117,6 +117,11 @@ def application_page(request, approval_id=None):
         ).last()
 
     sections = {f"{name}_form": intake_form(name, form) for name, form in SECTIONS.items()}
+    owner = approval.application.applicant if approval else request.user
+    if owner and owner.is_authenticated:
+        field = sections["applicant_form"].fields["name"]
+        field.initial = owner.get_full_name()
+        field.widget.attrs["readonly"] = True
     if approval and approval.has_academic_year():
         allow_year(sections["project_form"])
     return render(request, "applications/page.html", {

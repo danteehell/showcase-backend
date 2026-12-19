@@ -47,6 +47,8 @@ def confirmed_matches(version):
             selected = current_contact(contacts, target)
             if not selected and previous and identity(previous, target) == identity(item, target):
                 selected = people.get(target)
+            if target == ContactMatch.Target.APPLICANT and not selected:
+                selected = version.approval.application.applicant_id
             if selected:
                 current[target] = selected
         people = current

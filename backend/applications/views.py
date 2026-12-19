@@ -11,6 +11,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .author_access import revision_scope
 from .forms import json_object, validated_fields
+from .ownership import with_applicant_name
 from .intake import draft_details
 from .llm_operations import Status, expire_running_calls
 from showcase.models import APPLICATION_FIELDS, ProjectApplication
@@ -55,6 +56,7 @@ def draft(request):
                 "name": request.user.get_full_name(), "email": request.user.email,
             }}})
         return JsonResponse({"application": None})
+    application.details = with_applicant_name(application.details, application.applicant)
     seats = planned_seats(application.details)
     match = latest_match(application, application.fields, seats) or latest_match(application, application.fields)
     return JsonResponse({
@@ -88,7 +90,7 @@ def save_intake(request):
         application = drafts.filter(pk=application_id).first()
         if application is None:
             return JsonResponse({"error": "Черновик больше недоступен."}, status=409)
-    application.details = details
+    application.details = with_applicant_name(details, application.applicant)
     application.save(update_fields=["details", "updated_at"])
     return JsonResponse({
         "application": application.as_draft(),

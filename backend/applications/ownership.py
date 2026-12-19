@@ -5,6 +5,12 @@ from django.views.decorators.http import require_POST
 from showcase.models import ProjectApplication
 
 
+def with_applicant_name(details, user):
+    if user and isinstance(details, dict) and isinstance(details.get("applicant", {}), dict):
+        return {**details, "applicant": {**details.get("applicant", {}), "name": user.get_full_name()}}
+    return details
+
+
 def drafts(user):
     return ProjectApplication.objects.filter(applicant=user, intake_status=ProjectApplication.IntakeStatus.DRAFT).exclude(
         approval__isnull=False

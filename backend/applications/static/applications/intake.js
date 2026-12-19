@@ -29,6 +29,10 @@ export function intakeForm(form, onChange) {
         for (const input of container.querySelectorAll("input, select, textarea")) {
             if (!input.name.startsWith(prefix)) continue;
             const key = input.name.slice(prefix.length);
+            if (input.name === "applicant-name" && input.readOnly) {
+                input.value = input.defaultValue;
+                continue;
+            }
             const value = data[key];
             if (input.type === "checkbox") {
                 input.checked = key === "kinds" ? (value ?? []).includes(input.value) : Boolean(value);
