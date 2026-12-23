@@ -154,6 +154,74 @@ def parse_ids(value):
         return []
 
 
+def clean_text(value):
+    if not value:
+        return ""
+    text = value.replace("\r\n", "\n").replace("\r", "\n")
+    lines = [line.rstrip() for line in text.split("\n")]
+    result = []
+    blank_run = 0
+    for line in lines:
+        if line.strip():
+            if blank_run >= 2:
+                result.append("")
+            blank_run = 0
+            result.append(line)
+        else:
+            blank_run += 1
+    return "\n".join(result).strip()
+
+
+def strip_double_numbering(text):
+    prev = None
+    while prev != text:
+        prev = text
+        text = re.sub(r"^(\s*)(\d{1,2})\.\s+\2\.\s+", r"\1\2. ", text)
+        text = re.sub(r"(\s)(\d{1,2})\.\s+\2\.\s+", r"\1\2. ", text)
+    return text
+
+
+def split_numbered_items(text):
+    pattern = re.compile(r"(?:^|\s)(\d{1,2})\.\s+(?=\S)")
+    matches = list(pattern.finditer(text))
+    if not matches:
+        return []
+    items = []
+    for i, match in enumerate(matches):
+        start = match.end()
+        end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
+        item = text[start:end].strip()
+        if item:
+            items.append(item)
+    return items
+
+
+def normalize_tasks(value):
+    if not value:
+        return ""
+    text = value.strip()
+    if not text:
+        return ""
+    text = strip_double_numbering(text)
+    items = split_numbered_items(text)
+    if not items:
+        return clean_text(text)
+    return "\n".join(f"{i}. {item}" for i, item in enumerate(items, 1))
+
+
+def normalize_result(value):
+    if not value:
+        return ""
+    text = value.strip()
+    if not text:
+        return ""
+    parts = re.split(r"\s*[•·]\s*", text)
+    items = [p.strip() for p in parts if p.strip()]
+    if len(items) > 1:
+        return "\n".join(f"• {item}" for item in items)
+    return normalize_tasks(text)
+
+
 def seed_themes():
     for theme_name in DEFAULT_THEMES:
         ProjectTheme.objects.get_or_create(
@@ -244,12 +312,22 @@ class Command(BaseCommand):
                     if project is None:
                         project = Project.objects.create(title=title)
 
-                    project.short_description = (item.get("descr") or "").strip()
-                    project.relevance = extract_section(raw_text, "Актуальность")
-                    project.problem = extract_section(raw_text, "Проблема")
-                    project.goal = extract_section(raw_text, "Цель")
-                    project.tasks = extract_section(raw_text, "Задачи")
-                    project.expected_result = extract_section(raw_text, "Результат")
+                    project.short_description = clean_text(item.get("descr") or "")
+                    project.relevance = clean_text(
+                        extract_section(raw_text, "Актуальность")
+                    )
+                    project.problem = clean_text(
+                        extract_section(raw_text, "Проблема")
+                    )
+                    project.goal = clean_text(
+                        extract_section(raw_text, "Цель")
+                    )
+                    project.tasks = normalize_tasks(
+                        extract_section(raw_text, "Задачи")
+                    )
+                    project.expected_result = normalize_result(
+                        extract_section(raw_text, "Результат")
+                    )
                     project.theme = theme
                     project.is_active = True
                     project.is_published = True
