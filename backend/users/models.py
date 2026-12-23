@@ -132,7 +132,7 @@ class Faculty(models.Model):
 
 
 class Specialty(models.Model):
-    code = models.CharField(max_length=20, unique=True, verbose_name="Код направления")
+    code = models.CharField(max_length=20, unique=True, verbose_name="Код направления", null=True, blank=True)
     name = models.CharField(max_length=255, verbose_name="Название направления")
     head = models.ForeignKey(
         User,

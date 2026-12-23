@@ -255,7 +255,7 @@ class Project(models.Model):
         verbose_name="Направления подготовки",
     )
 
-    first_name = models.CharField("First Name", max_length=255, blank=True, default="")
+    full_name = models.CharField("ФИО", max_length=255, blank=True, default="")
     workplace = models.CharField("Место работы", max_length=255, blank=True, default="")
     contact_email = models.EmailField("Электронная почта", max_length=320, blank=True, default="")
     phone = models.CharField("Телефон", max_length=40, blank=True, default="")
