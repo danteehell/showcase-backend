@@ -395,7 +395,7 @@ class ProjectApplicationAdmin(AdminOnlyMixin, ModelAdmin):
     @admin.display(description="Направления")
     def specialties_display(self, obj):
         return ", ".join(
-            f"{specialty.code} — {specialty.name}"
+            specialty.code or specialty.name
             for specialty in obj.specialties.all()
         ) or "Не указаны"
 
@@ -775,7 +775,7 @@ class ProjectAdmin(ModelAdmin):
     @admin.display(description="Направления")
     def display_specialties(self, obj):
         return ", ".join(
-            specialty.code
+            specialty.code or specialty.name
             for specialty in obj.specialties.all()
         ) or self.get_empty_value_display()
 
