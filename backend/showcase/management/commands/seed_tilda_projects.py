@@ -42,6 +42,10 @@ DEFAULT_THEMES = [
     "Химбиотех",
 ]
 
+SECTION_HEADINGS = (
+    r"Актуальность|Проблема|Цель|Задачи|Результат|Партн[её]ры\s+проекта"
+)
+
 
 def fetch_json(url):
     request = Request(url, headers={"User-Agent": "Mozilla/5.0"})
@@ -132,9 +136,9 @@ def html_to_text(value):
 
 def extract_section(text, section):
     pattern = (
-        rf"{re.escape(section)}\s*:?\s*"
-        rf"(.*?)(?=\n(?:Актуальность|Проблема|Цель|Задачи|"
-        rf"Результат|Партнёры проекта)\s*:|\Z)"
+        rf"(?:^|\n)[ \t]*{re.escape(section)}[ \t]*:?[ \t]*(?:\n|$)"
+        rf"(.*?)"
+        rf"(?=\n[ \t]*(?:{SECTION_HEADINGS})[ \t]*:?[ \t]*(?:\n|$)|\Z)"
     )
     match = re.search(pattern, text, flags=re.IGNORECASE | re.DOTALL)
     return match.group(1).strip() if match else ""
@@ -175,7 +179,7 @@ def seed_specialties(filter_data):
 
 
 class Command(BaseCommand):
-    help = "Seed projects from Tilda store export"
+    help = "Seed or update projects from Tilda store export"
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -222,15 +226,13 @@ class Command(BaseCommand):
             try:
                 raw_text = html_to_text(item.get("text", ""))
 
-                brand = (item.get("brand") or "Технология").strip()
-                brand = brand or "Технология"
+                brand = (item.get("brand") or "Технология").strip() or "Технология"
 
                 with transaction.atomic():
                     theme, _ = ProjectTheme.objects.get_or_create(
                         name=brand,
                         defaults={
-                            "slug": slugify(brand, allow_unicode=True)
-                            or "default",
+                            "slug": slugify(brand, allow_unicode=True) or "default",
                         },
                     )
 
@@ -242,18 +244,12 @@ class Command(BaseCommand):
                     if project is None:
                         project = Project.objects.create(title=title)
 
-                    project.short_description = (
-                        item.get("descr") or ""
-                    ).strip()
-                    project.relevance = extract_section(
-                        raw_text, "Актуальность"
-                    )
+                    project.short_description = (item.get("descr") or "").strip()
+                    project.relevance = extract_section(raw_text, "Актуальность")
                     project.problem = extract_section(raw_text, "Проблема")
                     project.goal = extract_section(raw_text, "Цель")
                     project.tasks = extract_section(raw_text, "Задачи")
-                    project.expected_result = extract_section(
-                        raw_text, "Результат"
-                    )
+                    project.expected_result = extract_section(raw_text, "Результат")
                     project.theme = theme
                     project.is_active = True
                     project.is_published = True
@@ -267,9 +263,7 @@ class Command(BaseCommand):
                         specialty_name = specialty_map.get(specialty_id)
                         if not specialty_name:
                             continue
-                        specialty = specialties_by_name.get(
-                            specialty_name.lower()
-                        )
+                        specialty = specialties_by_name.get(specialty_name.lower())
                         if specialty and specialty.pk not in seen_ids:
                             matched_specialties.append(specialty)
                             seen_ids.add(specialty.pk)
@@ -280,14 +274,12 @@ class Command(BaseCommand):
 
             except Exception as exc:
                 errors += 1
-                self.stderr.write(
-                    f"Ошибка на проекте '{title[:60]}': {exc}"
-                )
+                self.stderr.write(f"Ошибка на проекте '{title[:60]}': {exc}")
                 continue
 
         self.stdout.write(
             self.style.SUCCESS(
-                f"Готово. Импортировано: {imported}. "
+                f"Готово. Импортировано/обновлено: {imported}. "
                 f"Пропущено: {skipped}. Ошибок: {errors}."
             )
         )
@@ -313,9 +305,7 @@ class Command(BaseCommand):
         if to_delete:
             Project.objects.filter(id__in=to_delete).delete()
             self.stdout.write(
-                self.style.WARNING(
-                    f"Удалено дублей Project: {len(to_delete)}"
-                )
+                self.style.WARNING(f"Удалено дублей Project: {len(to_delete)}")
             )
         else:
             self.stdout.write("Дублей не найдено.")
