@@ -3,6 +3,7 @@ from unittest import skipUnless
 
 from django.db import connection, connections
 from django.test import Client, TransactionTestCase
+from django.urls import reverse
 
 from showcase.models import ProjectApplication
 from showcase.models import Project
@@ -29,6 +30,16 @@ class AutosaveTests(TransactionTestCase):
         self.assertEqual(Project.objects.count(), 0)
         self.client.post(f"/api/draft/{ids[0]}/cancel/")
         self.assertFalse(Project.objects.exists())
+
+    def test_admin_login_redirect(self):
+        from users.models import User
+
+        user = User.objects.create_user(email="staff@example.test", password="test-password", role=User.Roles.ADMIN)
+        index = reverse("admin:index")
+        login = reverse("admin:login") + "?next=" + index
+        self.assertContains(self.client.get(reverse("application_page")), f'href="{login}"')
+        response = self.client.post(login, {"username": user.email, "password": "test-password"})
+        self.assertRedirects(response, index)
 
     def test_ownership(self):
         from users.models import User

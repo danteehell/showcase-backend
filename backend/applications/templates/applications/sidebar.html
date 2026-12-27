@@ -7,7 +7,8 @@
             <span>Витрина проектов</span>
         </a>
     </nav>
-    <a class="account" href="{% url 'admin:login' %}">
+    {% url 'admin:index' as admin_index %}
+    <a class="account" href="{% url 'admin:login' %}?next={{ admin_index|urlencode }}">
         <img src="{% static 'applications/images/account.svg' %}" alt="">
         Личный кабинет <span aria-hidden="true">›</span>
     </a>
