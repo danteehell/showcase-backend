@@ -76,6 +76,16 @@ class PartnerRepresentativeSerializer(serializers.ModelSerializer):
         fields = ["id", "name", "short_name"]
 
 class PartnerSerializer(serializers.ModelSerializer):
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        contact = self.context.get("contact")
+        data.update(
+            contact_person=contact.get_full_name() if contact else None,
+            phone=contact.phone if contact else None,
+            additional_contact=contact.additional_contact if contact else None,
+        )
+        return data
+
     class Meta:
         model = Partner
         fields = [
@@ -84,10 +94,7 @@ class PartnerSerializer(serializers.ModelSerializer):
             "short_name",
             "website",
             "email",
-            "phone",
-            "contact_person",
             "is_curator_contact",
-            "additional_contact",
             "internship",
         ]
 

@@ -1,3 +1,6 @@
+from django import forms
+from django.urls import reverse
+from django.utils.html import format_html_join
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import UserChangeForm, UserCreationForm
@@ -157,11 +160,23 @@ class GroupAdmin(NoActionsAdminMixin, ModelAdmin):
 @admin.register(Partner)
 class PartnerModelAdmin(NoActionsAdminMixin, ModelAdmin):
     exclude = ("internship",)
+    readonly_fields = ("contact_links",)
+
+    @admin.display(description="Контактное лицо")
+    def contact_links(self, obj):
+        if not obj or not obj.pk:
+            return "—"
+        return format_html_join(
+            ", ", '<a class="text-primary-600" href="{}">{}</a>',
+            ((reverse("admin:users_partnerproxy_change", args=[rep.user_id]), rep.user.get_full_name())
+             for rep in obj.representatives.select_related("user").filter(user__role=User.Roles.PARTNER)),
+        ) or "—"
+
     list_display = (
         "name",
         "short_name",
         "email",
-        "phone",
+        "contact_links",
         "is_curator_contact",
     )
     list_display_links = ("name",)
@@ -171,7 +186,9 @@ class PartnerModelAdmin(NoActionsAdminMixin, ModelAdmin):
         "name",
         "short_name",
         "email",
-        "contact_person",
+        "representatives__user__last_name",
+        "representatives__user__first_name",
+        "representatives__user__phone",
     )
     ordering = ("name",)
 
@@ -202,7 +219,7 @@ class CustomUserAdmin(AdminOnlyMixin, BaseUserAdmin, ModelAdmin):
         "enrolled_project",
         "is_active",
     )
-    list_display_links = ("email",)
+    list_display_links = ("email", "display_full_name")
     list_editable = ("is_active",)
     list_filter = ("role", "is_staff", "is_superuser", "is_active")
     search_fields = (
@@ -217,7 +234,7 @@ class CustomUserAdmin(AdminOnlyMixin, BaseUserAdmin, ModelAdmin):
         (None, {"fields": ("email",)}),
         (
             "Персональная информация",
-            {"fields": ("last_name", "first_name", "middle_name")},
+            {"fields": ("last_name", "first_name", "middle_name", "phone", "additional_contact")},
         ),
         (
             "Роль и статус",
@@ -251,6 +268,12 @@ class CustomUserAdmin(AdminOnlyMixin, BaseUserAdmin, ModelAdmin):
     )
 
     readonly_fields = ("last_login", "date_joined")
+
+    def get_fieldsets(self, request, obj=None):
+        sections = super().get_fieldsets(request, obj)
+        if self.model is User and obj and obj.is_partner() and not obj.email:
+            return sections[1:]
+        return sections
 
     def save_model(self, request, obj, form, change):
         obj.is_staff = bool(
@@ -504,20 +527,35 @@ class DeanAdmin(RoleProxyAdmin):
         ) or self.get_empty_value_display()
 
 
+class PartnerContactForm(forms.ModelForm):
+    class Meta:
+        model = PartnerProxy
+        fields = ("last_name", "first_name", "middle_name", "phone", "additional_contact")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.instance.role = User.Roles.PARTNER
+        self.instance.is_active = False
+        self.instance.set_unusable_password()
+        self.fields["last_name"].required = True
+
+
 @admin.register(PartnerProxy)
 class PartnerUserAdmin(RoleProxyAdmin):
     role_value = User.Roles.PARTNER
     role_inlines = (PartnerRepresentativeInline,)
 
-    list_display = (
-        "email",
-        "display_full_name",
-        "display_partners",
-        "is_active",
-    )
-    list_display_links = ("email",)
-    list_editable = ("is_active",)
-    list_filter = ("is_active",)
+    fieldsets = ((None, {"fields": ("last_name", "first_name", "middle_name", "phone", "additional_contact")}),)
+    add_fieldsets = fieldsets
+    list_display = ("display_full_name", "phone", "display_partners")
+    list_display_links = ("display_full_name",)
+    list_editable = ()
+    search_fields = ("last_name", "first_name", "middle_name", "phone", "partner_roles__partner__name")
+
+    def get_form(self, request, obj=None, **kwargs):
+        if obj is None:
+            kwargs["form"] = PartnerContactForm
+        return super().get_form(request, obj, **kwargs)
 
     def get_queryset(self, request):
         return super().get_queryset(request).prefetch_related(

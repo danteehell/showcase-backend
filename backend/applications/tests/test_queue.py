@@ -259,6 +259,18 @@ class QueueTests(TestCase):
         user = Partner.objects.get(name="Кампус").representatives.get().user
         self.assertEqual((user.last_name, user.first_name, user.middle_name), ("Кузнецов", "Иван", "Игоревич"))
         self.assertEqual(user.role, User.Roles.PARTNER)
+        self.assertIsNone(user.email)
+        self.assertEqual(user.phone, "123")
+        self.client.force_login(self.cpd)
+        company = Partner.objects.get(name="Кампус")
+        page = self.client.get(reverse("admin:users_partner_change", args=[company.pk]))
+        contact_url = reverse("admin:users_partnerproxy_change", args=[user.pk])
+        self.assertContains(page, f'href="{contact_url}"')
+        self.assertNotContains(page, 'name="phone"')
+        contact = self.client.get(contact_url)
+        self.assertContains(contact, 'name="phone"')
+        self.assertNotContains(contact, 'name="email"')
+        self.assertNotContains(self.client.get(reverse("admin:users_user_change", args=[user.pk])), 'name="email"')
         self.assertFalse(user.is_active or user.has_usable_password())
 
     def test_organizations(self):

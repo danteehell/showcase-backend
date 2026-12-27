@@ -5,9 +5,12 @@ from django.db import models
 
 class CustomUserManager(BaseUserManager):
     def create_user(self, email, password=None, **extra_fields):
-        if not email:
+        if not email and extra_fields.get("role") != "partner":
             raise ValueError("Email обязателен")
-        email = self.normalize_email(email)
+        email = self.normalize_email(email) or None
+        if not email:
+            extra_fields["is_active"] = False
+            password = None
 
         if (
             extra_fields.get("role") in ("admin", "curator", "direction_head", "rector")
@@ -31,7 +34,7 @@ class User(AbstractUser):
 
     email = models.EmailField(
         unique=True,
-        blank=False,
+        blank=True, null=True,
         verbose_name="Логин (email)",
     )
 
@@ -52,6 +55,17 @@ class User(AbstractUser):
         verbose_name="Роль",
     )
     middle_name = models.CharField(max_length=150, blank=True, verbose_name="Отчество")
+
+    phone = models.CharField("Телефон", max_length=50, blank=True)
+    additional_contact = models.CharField("Доп. способ связи", max_length=255, blank=True)
+
+    def clean(self):
+        super().clean()
+        if not self.email:
+            if self.role != self.Roles.PARTNER:
+                raise ValidationError({"email": "Укажите email."})
+            self.email = None
+            self.is_active = False
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []
@@ -223,17 +237,8 @@ class Partner(models.Model):
     )
     website = models.URLField(blank=True, null=True, verbose_name="Сайт")
     email = models.EmailField(blank=True, null=True, verbose_name="Email")
-    phone = models.CharField(
-        max_length=50, blank=True, null=True, verbose_name="Телефон"
-    )
-    contact_person = models.CharField(
-        max_length=255, blank=True, null=True, verbose_name="Контактное лицо"
-    )
     is_curator_contact = models.BooleanField(
         default=False, verbose_name="Куратор проекта является контактным лицом"
-    )
-    additional_contact = models.CharField(
-        max_length=255, blank=True, null=True, verbose_name="Доп. способ связи"
     )
     internship = models.BooleanField(default=False, verbose_name="Стажировка")
 

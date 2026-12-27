@@ -1,6 +1,5 @@
 from functools import partial
 from urllib.parse import urlsplit
-from uuid import uuid4
 
 from django import forms
 from django.db import IntegrityError, transaction
@@ -165,7 +164,7 @@ def link_representative(partner_id, row):
     ).exists():
         return
     user = User(
-        email=f"partner-{uuid4().hex}@contacts.invalid",
+        phone=row.get("phone") or "",
         last_name=last, first_name=first, middle_name=middle,
         role=User.Roles.PARTNER, is_active=False,
     )
@@ -209,7 +208,6 @@ class OrganizationForm(forms.Form):
             if Partner.objects.filter(name__iexact=self.row["company"]).exists():
                 raise forms.ValidationError("Организация с таким названием уже есть. Выберите её из списка.")
             partner = Partner.objects.create(
-                contact_person=self.row.get("contact"), phone=self.row.get("phone"),
                 name=self.row["company"], website=self.row["website"] if len(self.row["website"]) <= 200 else None,
             )
             selected = partner.pk

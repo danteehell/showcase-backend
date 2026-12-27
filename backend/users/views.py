@@ -125,5 +125,5 @@ class PartnerView(APIView):
                 status=404,
             )
 
-        serializer = PartnerSerializer(representative.partner)
+        serializer = PartnerSerializer(representative.partner, context={"contact": request.user})
         return Response(serializer.data)
