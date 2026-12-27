@@ -492,7 +492,7 @@ class ProjectAdmin(ModelAdmin):
     form = ProjectAdminForm
     readonly_preprocess_fields = {
         field: lambda value: value or admin.site.empty_value_display
-        for field in ("specialties",)
+        for field in ("specialties", "courses")
     }
 
     @admin.display(description="Организации")

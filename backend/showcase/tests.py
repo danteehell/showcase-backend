@@ -84,6 +84,9 @@ class ProjectIntegrationBaselineTests(APITestCase):
         self.client.force_login(user)
         url = reverse("admin:showcase_project_change", args=[project.pk])
         preview = self.client.get(url)
+        from django.utils.html import strip_tags
+
+        self.assertIn("Курсы студентов — Локация", " ".join(strip_tags(preview.content.decode()).split()))
         self.assertContains(preview, 'aria-label="Редактировать"')
         self.assertContains(preview, '>edit</span>')
         self.assertNotContains(preview, '>Редактировать</a>')
