@@ -608,13 +608,12 @@ class ProjectAdmin(ModelAdmin):
 
     @admin.display(description="Фамилия, имя, отчество")
     def applicant_name(self, obj):
-        name = self.applicant_value(obj, "name", "first_name")
         if not obj.applicant_id:
-            return name
+            return self.applicant_value(obj, "name", "first_name")
         return format_html(
             '<a class="text-primary-600" href="{}">{}</a>',
             reverse("admin:users_user_change", args=[obj.applicant_id]),
-            name or obj.applicant.get_full_name(),
+            obj.applicant.get_full_name(),
         )
 
     @admin.display(description="Место работы")
@@ -623,7 +622,7 @@ class ProjectAdmin(ModelAdmin):
 
     @admin.display(description="Телефон")
     def applicant_phone(self, obj):
-        return self.applicant_value(obj, "phone") or getattr(obj.applicant, "phone", "")
+        return obj.applicant.phone if obj.applicant_id else self.applicant_value(obj, "phone")
 
     @admin.display(description="Электронная почта")
     def applicant_email(self, obj):

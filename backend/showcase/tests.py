@@ -44,6 +44,21 @@ class ProjectIntegrationBaselineTests(APITestCase):
         task.refresh_from_db()
         self.assertEqual((task.pk, task.project_id), (7102, 7101))
 
+    def test_project_uses_current_applicant_contacts(self):
+        from django.urls import reverse
+        from .models import ProjectApplication
+
+        user = User.objects.create_user(email="person@example.test", first_name="Анна", phone="123456789")
+        project = Project.objects.create(title="Пример", is_published=True, applicant=user)
+        ProjectApplication.objects.create(project=project, applicant=user, title=project.title,
+                                          details={"applicant": {"name": "Старое имя", "phone": "987654321"}})
+        self.client.force_login(User.objects.create_user(email="manager@example.test", role="admin"))
+        page = self.client.get(reverse("admin:showcase_project_change", args=[project.pk]))
+        self.assertContains(page, "Анна")
+        self.assertContains(page, "123456789")
+        self.assertNotContains(page, "Старое имя")
+        self.assertNotContains(page, "987654321")
+
     def test_private_project(self):
         draft = Project.objects.create(title="Draft", spots_remaining=1)
         Project.objects.create(title="Hidden", is_published=True, is_active=False)
