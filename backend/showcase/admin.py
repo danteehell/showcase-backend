@@ -630,11 +630,11 @@ class ProjectAdmin(ModelAdmin):
 
     @admin.display(description="Telegram")
     def applicant_telegram(self, obj):
-        return self.applicant_value(obj, "telegram", "telegram_profile")
+        return obj.applicant.telegram if obj.applicant_id else self.applicant_value(obj, "telegram", "telegram_profile")
 
     @admin.display(description="MAX")
     def applicant_max_contact(self, obj):
-        return self.applicant_value(obj, "max_contact")
+        return obj.applicant.max_contact if obj.applicant_id else self.applicant_value(obj, "max_contact")
 
     @admin.display(description="Профиль в МАГ")
     def applicant_mag(self, obj):

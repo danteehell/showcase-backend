@@ -250,7 +250,7 @@ class CustomUserAdmin(AdminOnlyMixin, BaseUserAdmin, ModelAdmin):
         (None, {"fields": ("email",)}),
         (
             "Персональная информация",
-            {"fields": ("last_name", "first_name", "middle_name", "phone", "additional_contact")},
+            {"fields": ("last_name", "first_name", "middle_name", "phone", "max_contact", "telegram", "additional_contact")},
         ),
         (
             "Роль и статус",
@@ -349,7 +349,7 @@ class RoleProxyAdmin(CustomUserAdmin):
         (None, {"fields": ("email",)}),
         (
             "Персональная информация",
-            {"fields": ("last_name", "first_name", "middle_name")},
+            {"fields": ("last_name", "first_name", "middle_name", "phone", "max_contact", "telegram")},
         ),
         ("Статус", {"fields": ("is_active",)}),
     )
@@ -403,7 +403,7 @@ class StudentAdmin(RoleProxyAdmin):
         (None, {"fields": ("email",)}),
         (
             "Персональная информация",
-            {"fields": ("last_name", "first_name", "middle_name")},
+            {"fields": ("last_name", "first_name", "middle_name", "phone", "max_contact", "telegram")},
         ),
         ("Проект", {"fields": ("enrolled_project",)}),
         ("Статус", {"fields": ("is_active",)}),
@@ -546,7 +546,7 @@ class DeanAdmin(RoleProxyAdmin):
 class PartnerContactForm(forms.ModelForm):
     class Meta:
         model = PartnerProxy
-        fields = ("last_name", "first_name", "middle_name", "phone", "additional_contact")
+        fields = ("last_name", "first_name", "middle_name", "phone", "max_contact", "telegram", "additional_contact")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -563,7 +563,7 @@ class PartnerUserAdmin(RoleProxyAdmin):
 
     fieldsets = (
         ("Персональная информация", {"fields": ("last_name", "first_name", "middle_name")}),
-        ("Контактные данные", {"fields": ("phone", "additional_contact")}),
+        ("Контактные данные", {"fields": ("phone", "max_contact", "telegram", "additional_contact")}),
         ("Статус", {"fields": ("is_active",)}),
     )
     add_fieldsets = fieldsets

@@ -57,6 +57,8 @@ class User(AbstractUser):
     middle_name = models.CharField(max_length=150, blank=True, verbose_name="Отчество")
 
     phone = models.CharField("Телефон", max_length=50, blank=True)
+    max_contact = models.CharField("MAX", max_length=120, blank=True)
+    telegram = models.CharField("Telegram", max_length=120, blank=True)
     additional_contact = models.CharField("Доп. способ связи", max_length=255, blank=True)
 
     def clean(self):

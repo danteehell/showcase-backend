@@ -132,7 +132,8 @@ class ContactForm(forms.Form):
                 raise forms.ValidationError("Такая почта уже есть. Выберите запись из списка.")
             last, first, middle = (name + ["", ""])[:3]
             user = User(email=email, last_name=last, first_name=first, middle_name=middle,
-                        phone=contact.get("phone") or "", role=User.Roles.CONTACT, is_active=False)
+                        phone=contact.get("phone") or "", max_contact=contact.get("max_contact") or "",
+                        telegram=contact.get("telegram") or "", role=User.Roles.CONTACT, is_active=False)
             user.set_unusable_password()
             try:
                 user.full_clean(validate_unique=False)

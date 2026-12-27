@@ -131,7 +131,10 @@ class QueueTests(TestCase):
         self.assertEqual(response.json()["marker"], self.client.get(self.url).context["marker"])
 
     def test_create_contact_before_decision(self):
-        self.version.details = {"applicant": {"name": "Иванов Иван Иванович", "email": "ivan@example.test"}}
+        self.version.details = {"applicant": {
+            "name": "Иванов Иван Иванович", "email": "ivan@example.test",
+            "telegram": "@ivan", "max_contact": "https://max.ru/ivan",
+        }}
         self.version.save()
         data = {"operation": "applicant", "applicant": "new", "marker": self.open_cpd()}
         html = self.client.get(self.url).content.decode()
@@ -140,6 +143,7 @@ class QueueTests(TestCase):
         user = self.version.contacts.get().applicant
         self.assertEqual(response.json()["created"]["id"], user.pk)
         self.assertEqual(user.get_full_name(), "Иванов Иван Иванович")
+        self.assertEqual((user.telegram, user.max_contact), ("@ivan", "https://max.ru/ivan"))
         self.assertFalse(user.is_active or user.is_staff or user.has_usable_password())
         self.assertFalse(self.version.decisions.exists())
         self.assertEqual(self.client.post(self.url, data).status_code, 409)
