@@ -65,7 +65,6 @@ class User(AbstractUser):
             if self.role != self.Roles.PARTNER:
                 raise ValidationError({"email": "Укажите email."})
             self.email = None
-            self.is_active = False
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []

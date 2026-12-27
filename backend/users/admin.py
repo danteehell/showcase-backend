@@ -6,7 +6,7 @@ from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import UserChangeForm, UserCreationForm
 from unfold.admin import ModelAdmin, StackedInline
 from unfold.forms import AdminPasswordChangeForm
-from unfold.widgets import UnfoldAdminPasswordWidget
+from unfold.widgets import UnfoldAdminPasswordWidget, UnfoldAdminTextInputWidget
 
 from .admin_permissions import AdminOnlyMixin
 
@@ -157,10 +157,26 @@ class GroupAdmin(NoActionsAdminMixin, ModelAdmin):
     ordering = ("name",)
 
 
+class CompanyWebsiteWidget(UnfoldAdminTextInputWidget):
+    input_type = "url"
+
+
+class PartnerForm(forms.ModelForm):
+    class Meta:
+        model = Partner
+        fields = "__all__"
+        widgets = {"website": CompanyWebsiteWidget}
+
+
 @admin.register(Partner)
 class PartnerModelAdmin(NoActionsAdminMixin, ModelAdmin):
+    form = PartnerForm
     exclude = ("internship",)
     readonly_fields = ("contact_links",)
+    fieldsets = (
+        ("Информация об организации", {"fields": ("name", "short_name", "website", "email")}),
+        ("Контактное лицо", {"fields": ("contact_links", "is_curator_contact")}),
+    )
 
     @admin.display(description="Контактное лицо")
     def contact_links(self, obj):
@@ -535,7 +551,7 @@ class PartnerContactForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.instance.role = User.Roles.PARTNER
-        self.instance.is_active = False
+        self.fields["is_active"].initial = False
         self.instance.set_unusable_password()
         self.fields["last_name"].required = True
 
@@ -545,11 +561,15 @@ class PartnerUserAdmin(RoleProxyAdmin):
     role_value = User.Roles.PARTNER
     role_inlines = (PartnerRepresentativeInline,)
 
-    fieldsets = ((None, {"fields": ("last_name", "first_name", "middle_name", "phone", "additional_contact")}),)
+    fieldsets = (
+        ("Персональная информация", {"fields": ("last_name", "first_name", "middle_name")}),
+        ("Контактные данные", {"fields": ("phone", "additional_contact")}),
+        ("Статус", {"fields": ("is_active",)}),
+    )
     add_fieldsets = fieldsets
-    list_display = ("display_full_name", "phone", "display_partners")
+    list_display = ("display_full_name", "phone", "display_partners", "is_active")
     list_display_links = ("display_full_name",)
-    list_editable = ()
+    list_editable = ("is_active",)
     search_fields = ("last_name", "first_name", "middle_name", "phone", "partner_roles__partner__name")
 
     def get_form(self, request, obj=None, **kwargs):
