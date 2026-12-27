@@ -1,11 +1,12 @@
 from functools import partial
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 from django import forms
 from django.db import IntegrityError, transaction
 from unfold.widgets import UnfoldAdminSelect2Widget
 
-from users.models import Partner, User
+from users.models import Partner, PartnerRepresentative, User
 from .models import ContactMatch, OrganizationMatch
 
 
@@ -152,6 +153,28 @@ class ContactForm(forms.Form):
         return created
 
 
+def link_representative(partner_id, row):
+    name = (row.get("contact") or "").split(maxsplit=2)
+    if not name:
+        return
+    partner = Partner.objects.select_for_update().get(pk=partner_id)
+    last, first, middle = (name + ["", ""])[:3]
+    if partner.representatives.filter(
+        user__last_name__iexact=last, user__first_name__iexact=first,
+        user__middle_name__iexact=middle, user__role=User.Roles.PARTNER,
+    ).exists():
+        return
+    user = User(
+        email=f"partner-{uuid4().hex}@contacts.invalid",
+        last_name=last, first_name=first, middle_name=middle,
+        role=User.Roles.PARTNER, is_active=False,
+    )
+    user.set_unusable_password()
+    user.full_clean()
+    user.save()
+    PartnerRepresentative.objects.create(user=user, partner=partner)
+
+
 class OrganizationForm(forms.Form):
     def __init__(self, version, data=None, *, index, partners, aliases, initial):
         super().__init__(data)
@@ -178,6 +201,7 @@ class OrganizationForm(forms.Form):
             widget=MatchingSelect,
         )
 
+    @transaction.atomic
     def save(self, actor):
         selected = self.cleaned_data[f"org_{self.index}"]
         created = None
@@ -190,6 +214,7 @@ class OrganizationForm(forms.Form):
             )
             selected = partner.pk
             created = {"id": selected, "name": partner.name}
+        link_representative(selected, self.row)
         OrganizationMatch.objects.create(
             version=self.version, actor=actor, position=self.index, alias=self.row["company"], partner_id=selected,
         )

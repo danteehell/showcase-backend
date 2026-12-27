@@ -242,6 +242,25 @@ class QueueTests(TestCase):
         fourth = begin_review(self.case, app)
         self.assertEqual([err.params["target"] for err in missing_matches(fourth)], ["applicant", "org_1"])
 
+    def test_partner_representative(self):
+        from users.models import Partner
+        from applications.matching import OrganizationForm
+
+        self.version.details = {"partners": [dict(company="Кампус", website="", kind="partner",
+                                                  contact="Кузнецов Иван Игоревич", phone="123")]}
+        self.version.save()
+        for create in (True, False):
+            partners = list(Partner.objects.all())
+            value = "new" if create else Partner.objects.get(name="Кампус").pk
+            form = OrganizationForm(self.version, {"org_0": value}, index=0, partners=partners,
+                                    aliases=set(), initial=None)
+            self.assertTrue(form.is_valid(), form.errors)
+            form.save(self.cpd)
+        user = Partner.objects.get(name="Кампус").representatives.get().user
+        self.assertEqual((user.last_name, user.first_name, user.middle_name), ("Кузнецов", "Иван", "Игоревич"))
+        self.assertEqual(user.role, User.Roles.PARTNER)
+        self.assertFalse(user.is_active or user.has_usable_password())
+
     def test_organizations(self):
         from users.models import Partner
 
