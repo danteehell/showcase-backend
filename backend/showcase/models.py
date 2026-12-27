@@ -255,12 +255,10 @@ class Project(models.Model):
         verbose_name="Направления подготовки",
     )
 
-    full_name = models.CharField("ФИО", max_length=255, blank=True, default="")
-    workplace = models.CharField("Место работы", max_length=255, blank=True, default="")
-    contact_email = models.EmailField("Электронная почта", max_length=320, blank=True, default="")
-    phone = models.CharField("Телефон", max_length=40, blank=True, default="")
-    mag_profile = models.URLField("Профиль в МАГ", blank=True, default="")
-    telegram_profile = models.URLField("Профиль в Telegram", blank=True, default="")
+    applicant = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="submitted_projects", verbose_name="Заявитель",
+    )
     preliminary_budget = models.DecimalField(
         "Предварительный бюджет (руб.)", max_digits=15, decimal_places=2,
         null=True, blank=True,

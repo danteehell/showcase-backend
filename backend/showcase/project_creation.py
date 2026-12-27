@@ -1,7 +1,7 @@
 from .models import Project, ProjectListItem, ProjectPartner
 
 
-def create_project_from_application(application, *, curator, organizations):
+def create_project_from_application(application, *, applicant_id, curator, organizations):
     """Called with the application locked during final approval."""
     if application.project_id:
         return application.project
@@ -21,12 +21,7 @@ def create_project_from_application(application, *, curator, organizations):
         type=application.type,
         theme=application.theme,
         duration=application.duration,
-        full_name=application.first_name,
-        workplace=application.workplace,
-        contact_email=application.contact_email,
-        phone=application.phone,
-        mag_profile=application.mag_profile,
-        telegram_profile=application.telegram_profile,
+        applicant_id=applicant_id,
         preliminary_budget=application.preliminary_budget,
         spots_remaining=0,
         is_active=False,

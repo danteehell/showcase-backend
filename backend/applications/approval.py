@@ -137,7 +137,10 @@ def create_approved_project(application, version):
         if index not in partners:
             raise ValidationError("Верните заявку для сопоставления организаций.")
         organizations.append((partners[index], row["kind"]))
-    return create_project_from_application(application, curator=curator, organizations=organizations)
+    return create_project_from_application(
+        application, applicant_id=people.get("applicant") or application.applicant_id,
+        curator=curator, organizations=organizations,
+    )
 
 
 @transaction.atomic

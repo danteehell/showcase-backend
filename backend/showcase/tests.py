@@ -155,7 +155,8 @@ class ProjectIntegrationBaselineTests(APITestCase):
         self.assertEqual(legacy.project_id, response.data["project_id"])
         published = Project.objects.published().get()
         self.assertEqual(published.title, legacy.title)
-        self.assertEqual(published.full_name, "Иванов Иван")
+        self.assertEqual(published.applicant, student)
+        self.assertNotIn("applicant", response.data)
 
     def test_internship_column(self):
         from django.urls import reverse

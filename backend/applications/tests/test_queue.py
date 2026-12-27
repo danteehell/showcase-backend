@@ -463,6 +463,7 @@ class QueueTests(TestCase):
         app.save()
         self.version.details = {"leader": {"mode": "candidate"}}
         self.version.save()
+        self.version.contacts.create(actor=self.cpd, target="applicant", applicant=self.cpd)
         self.version.contacts.create(actor=self.cpd, target="leader", leader=self.curator)
         self.decision(self.head, "approve")
         self.assertEqual(self.decision(self.rector, "approve").status_code, 302)
@@ -475,7 +476,7 @@ class QueueTests(TestCase):
         project = self.case.application.project
         self.assertEqual(project.curator, self.curator)
         self.assertEqual(project.title, app.title)
-        self.assertEqual(project.full_name, app.first_name)
+        self.assertEqual(project.applicant, self.cpd)
         self.assertEqual(project.list_items.get().text, app.tasks)
         self.assertEqual(project.preliminary_budget, 1200)
         self.assertFalse(project.is_active or project.is_published or project.spots_remaining)

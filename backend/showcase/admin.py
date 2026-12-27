@@ -6,7 +6,7 @@ from django.contrib import admin, messages
 from applications.snapshot import support_field
 from django.db.models import Count, Prefetch, Q
 from django.urls import NoReverseMatch, reverse
-from django.utils.html import format_html, format_html_join
+from django.utils.html import format_html
 
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.contrib.filters.admin import (
@@ -575,11 +575,22 @@ class ProjectAdmin(ModelAdmin):
         ProjectEnrollmentInline,
     )
 
+    applicant_fields = (
+        "applicant_name",
+        "applicant_workplace",
+        "applicant_phone",
+        "applicant_email",
+        "applicant_telegram",
+        "applicant_max_contact",
+        "applicant_mag",
+        "applicant_source",
+    )
+
     readonly_fields = (
         "created_at",
         "updated_at",
         "enrollment_summary",
-        "applicant_details",
+        *applicant_fields,
         "support_display",
         "internship_display",
         "availability_display",
@@ -589,23 +600,50 @@ class ProjectAdmin(ModelAdmin):
 
     change_form_template = "admin/projects/project/change_form.html"
 
-    @admin.display(description="Контактные данные")
-    def applicant_details(self, obj):
-        submission = getattr(obj, "application", None)
-        applicant = submission.details.get("applicant", {}) if submission else {}
-        contacts = (
-            ("Фамилия, имя, отчество", applicant.get("name") or obj.first_name),
-            ("Место работы", applicant.get("workplace") or obj.workplace),
-            ("Телефон", applicant.get("phone") or obj.phone),
-            ("Telegram", applicant.get("telegram") or obj.telegram_profile),
-            ("MAX", applicant.get("max_contact")),
-            ("Профиль в МАГ", obj.mag_profile),
-            ("Электронная почта", applicant.get("email") or obj.contact_email),
-            ("Источник информации о проектной деятельности", applicant.get("source")),
+    @staticmethod
+    def applicant_value(obj, key, fallback=None):
+        application = getattr(obj, "application", None)
+        details = application.details.get("applicant", {}) if application else {}
+        return details.get(key) or getattr(application, fallback or key, "")
+
+    @admin.display(description="Фамилия, имя, отчество")
+    def applicant_name(self, obj):
+        name = self.applicant_value(obj, "name", "first_name")
+        if not obj.applicant_id:
+            return name
+        return format_html(
+            '<a class="text-primary-600" href="{}">{}</a>',
+            reverse("admin:users_user_change", args=[obj.applicant_id]),
+            name or obj.applicant.get_full_name(),
         )
-        return format_html_join("", "<p><strong>{}</strong> · {}</p>", (
-            (label, value) for label, value in contacts if value
-        )) or "Данные заявителя отсутствуют"
+
+    @admin.display(description="Место работы")
+    def applicant_workplace(self, obj):
+        return self.applicant_value(obj, "workplace")
+
+    @admin.display(description="Телефон")
+    def applicant_phone(self, obj):
+        return self.applicant_value(obj, "phone") or getattr(obj.applicant, "phone", "")
+
+    @admin.display(description="Электронная почта")
+    def applicant_email(self, obj):
+        return self.applicant_value(obj, "email", "contact_email") or getattr(obj.applicant, "email", "")
+
+    @admin.display(description="Telegram")
+    def applicant_telegram(self, obj):
+        return self.applicant_value(obj, "telegram", "telegram_profile")
+
+    @admin.display(description="MAX")
+    def applicant_max_contact(self, obj):
+        return self.applicant_value(obj, "max_contact")
+
+    @admin.display(description="Профиль в МАГ")
+    def applicant_mag(self, obj):
+        return self.applicant_value(obj, "mag_profile")
+
+    @admin.display(description="Источник информации о проектной деятельности")
+    def applicant_source(self, obj):
+        return self.applicant_value(obj, "source")
 
     @admin.display(description="Виды поддержки")
     def support_display(self, obj):
@@ -671,6 +709,8 @@ class ProjectAdmin(ModelAdmin):
                 "type",
                 "theme",
                 "location",
+                "applicant",
+                "application",
                 "curator",
             )
             .prefetch_related(
@@ -703,7 +743,9 @@ class ProjectAdmin(ModelAdmin):
         sections = []
         manager = is_admin_user(request)
         if manager and obj:
-            sections.append(("Информация о заявителе", {"fields": ("applicant_details",)}))
+            contacts = tuple(field for field in self.applicant_fields if getattr(self, field)(obj))
+            if contacts:
+                sections.append(("Информация о заявителе", {"fields": contacts}))
 
         description = [
             "title", ("type", "theme"), "duration", "relevance", "problem",
