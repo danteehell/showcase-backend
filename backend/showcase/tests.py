@@ -131,7 +131,7 @@ class ProjectIntegrationBaselineTests(APITestCase):
         url = "/api/v1/showcase/applications/"
         student = User.objects.create_user(email="student@example.test")
         self.client.force_authenticate(student)
-        response = self.client.post(url, {"title": "Заявка студента"}, format="json")
+        response = self.client.post(url, {"title": "Заявка студента", "first_name": "Иванов Иван"}, format="json")
         self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual(response.data["status"], "pending")
         self.assertEqual(response.data["applicant"], student.pk)
@@ -153,7 +153,9 @@ class ProjectIntegrationBaselineTests(APITestCase):
         self.assertEqual(response.status_code, 200, response.content)
         legacy.refresh_from_db()
         self.assertEqual(legacy.project_id, response.data["project_id"])
-        self.assertEqual(Project.objects.published().get().title, legacy.title)
+        published = Project.objects.published().get()
+        self.assertEqual(published.title, legacy.title)
+        self.assertEqual(published.full_name, "Иванов Иван")
 
     def test_internship_column(self):
         from django.urls import reverse

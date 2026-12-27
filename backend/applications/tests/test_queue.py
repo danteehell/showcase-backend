@@ -291,6 +291,9 @@ class QueueTests(TestCase):
                          {"partner", "customer"})
 
     def test_plan(self):
+        from .catalog_data import create_project_choices
+
+        create_project_choices()
         from users.models import Specialty, EducationalProgram
         from .test_submission import valid_details
 
@@ -369,6 +372,9 @@ class QueueTests(TestCase):
         self.assertIsNone(project.curator)
 
     def test_versions_follow_content_not_routing(self):
+        from .catalog_data import create_project_choices
+
+        create_project_choices()
         from .test_submission import valid_details
         from applications.approval import start_revision
 
@@ -439,6 +445,7 @@ class QueueTests(TestCase):
 
     def test_rector(self):
         app = self.case.application
+        app.first_name = "Кузнецов Алексей Алексеевич"
         app.tasks = "Подготовить прототип"
         app.preliminary_budget = 1200
         app.save()
@@ -456,6 +463,7 @@ class QueueTests(TestCase):
         project = self.case.application.project
         self.assertEqual(project.curator, self.curator)
         self.assertEqual(project.title, app.title)
+        self.assertEqual(project.full_name, app.first_name)
         self.assertEqual(project.list_items.get().text, app.tasks)
         self.assertEqual(project.preliminary_budget, 1200)
         self.assertFalse(project.is_active or project.is_published or project.spots_remaining)

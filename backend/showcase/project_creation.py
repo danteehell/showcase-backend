@@ -21,7 +21,7 @@ def create_project_from_application(application, *, curator, organizations):
         type=application.type,
         theme=application.theme,
         duration=application.duration,
-        first_name=application.first_name,
+        full_name=application.first_name,
         workplace=application.workplace,
         contact_email=application.contact_email,
         phone=application.phone,

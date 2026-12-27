@@ -4,6 +4,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from django.test import Client, TestCase
+from django.urls import reverse
 
 from ai.contracts import ChatError, ChatReply
 from showcase.models import ProjectApplication
@@ -190,7 +191,7 @@ class DraftAndReviewTests(TestCase):
         storage = browser.session["form_storage"]
         old_token = browser.cookies["csrftoken"].value
         user = User.objects.create_user(email="login@example.test", password="test-password", role="admin")
-        login = browser.post("/admin/login/", {"username": user.email, "password": "test-password"},
+        login = browser.post(reverse("admin:login"), {"username": user.email, "password": "test-password"},
                              HTTP_X_CSRFTOKEN=old_token)
         self.assertEqual(login.status_code, 302)
 

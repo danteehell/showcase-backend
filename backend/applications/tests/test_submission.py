@@ -29,6 +29,9 @@ def valid_details():
 
 class SubmissionTests(TestCase):
     def setUp(self):
+        from .catalog_data import create_project_choices
+
+        create_project_choices()
         self.fields = valid_fields()
         for module in ("reviews", "profile_matching"):
             self.enterContext(patch(f"applications.{module}.required_setting", return_value="test-model"))
