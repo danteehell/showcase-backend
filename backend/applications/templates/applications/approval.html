@@ -1,9 +1,9 @@
 {% extends "admin/base_site.html" %}
 {% load unfold static %}
 {% block extrahead %}{{ block.super }}{{ panel_media }}
-{% if plan or matches or selected == "return" %}
-<link rel="stylesheet" href="{% static 'applications/approval-plan.css' %}?v=8">
-<script defer src="{% static 'applications/approval-plan.js' %}?v=8"></script>
+{% if plan or matches or resend or selected == "return" %}
+<link rel="stylesheet" href="{% static 'applications/approval-plan.css' %}?v=9">
+<script defer src="{% static 'applications/approval-plan.js' %}?v=9"></script>
 {% endif %}{% endblock %}
 {% block content %}
 <div class="flex flex-col gap-6">
@@ -99,7 +99,8 @@
     <form method="post">
         {% csrf_token %}
         <input type="hidden" name="version" value="{{ approval.number }}">
-        <button class="text-primary-600" name="operation" value="resend">Отправить письмо повторно</button>
+        <input type="hidden" name="operation" value="resend">
+        <button type="submit" class="text-primary-600" data-return-submit>Отправить письмо повторно</button>
     </form>
     {% endif %}
     {% if actions %}

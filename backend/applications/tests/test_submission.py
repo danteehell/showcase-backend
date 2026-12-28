@@ -406,6 +406,11 @@ class SubmissionTests(TestCase):
             self.assertEqual(result.status_code, 302)
             self.assertFalse(mail.outbox)
         self.assertEqual(mail.outbox[0].to, ["author@example.com"])
+        returned = staff.get(url)
+        self.assertContains(returned, 'type="hidden" name="operation" value="resend"')
+        self.assertContains(returned, "data-return-submit")
+        self.assertContains(returned, "approval-plan.js")
+        self.assertContains(returned, "approval-plan.css")
         with self.captureOnCommitCallbacks(execute=True):
             for _ in range(2):
                 staff.post(url, {"operation": "resend", "version": 1})
