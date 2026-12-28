@@ -1194,6 +1194,13 @@ def dashboard_callback(request, context):
                     ),
                     _dashboard_item(
                         request,
+                        "users.employeeproxy",
+                        "Сотрудники",
+                        "Учётные записи сотрудников",
+                        "badge",
+                    ),
+                    _dashboard_item(
+                        request,
                         "users.curatorproxy",
                         "Кураторы",
                         "Профили и кураторы проектов",

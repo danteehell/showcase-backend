@@ -26,6 +26,7 @@ from .models import (
     Specialty,
     StudentProfile,
     StudentProxy,
+    EmployeeProxy,
     EducationalProgram,
     User,
 )
@@ -432,6 +433,15 @@ class StudentAdmin(RoleProxyAdmin):
             return profile.specialty.name
 
         return self.get_empty_value_display()
+
+
+@admin.register(EmployeeProxy)
+class EmployeeAdmin(RoleProxyAdmin):
+    role_value = User.Roles.EMPLOYEE
+    list_display = ("email", "display_full_name", "is_active")
+    list_display_links = ("email",)
+    list_editable = ("is_active",)
+    list_filter = ("is_active",)
 
 
 @admin.register(CuratorProxy)

@@ -44,6 +44,7 @@ class User(AbstractUser):
         DIRECTION_HEAD = "direction_head", "Руководитель направления"
         RECTOR = "rector", "Ректорат"
         DEAN = "dean", "Декан факультета"
+        EMPLOYEE = "employee", "Сотрудник"
         CURATOR = "curator", "Куратор"
         PARTNER = "partner", "Представитель партнёра"
         STUDENT = "student", "Студент"
@@ -343,6 +344,13 @@ class StudentProxy(User):
         proxy = True
         verbose_name = "Студент"
         verbose_name_plural = "Студенты"
+
+
+class EmployeeProxy(User):
+    class Meta:
+        proxy = True
+        verbose_name = "Сотрудник"
+        verbose_name_plural = "Сотрудники"
 
 
 class CuratorProxy(User):

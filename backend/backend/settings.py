@@ -430,6 +430,12 @@ UNFOLD = {
                         "permission": is_admin_user,
                     },
                     {
+                        "title": _("Сотрудники"),
+                        "icon": "badge",
+                        "link": reverse_lazy("admin:users_employeeproxy_changelist"),
+                        "permission": is_admin_user,
+                    },
+                    {
                         "title": _("Кураторы"),
                         "icon": "person",
                         "link": reverse_lazy("admin:users_curatorproxy_changelist"),
