@@ -25,6 +25,9 @@ class EmployeeAdminTests(TestCase):
         dashboard = self.client.get(reverse("admin:index")).content.decode()
         self.assertLess(dashboard.index(reverse("admin:users_studentproxy_changelist")), dashboard.index(url))
         self.assertLess(dashboard.index(url), dashboard.index(reverse("admin:users_curatorproxy_changelist")))
+        empty = self.client.get(url)
+        for label in ("Ничего не найдено", "Сбросить фильтры", "Поиск по разделам", "Введите запрос"):
+            self.assertContains(empty, label)
         password = "Example-password-51"
         response = self.client.post(reverse("admin:users_employeeproxy_add"), {
             "email": "employee@example.test", "first_name": "Ирина", "last_name": "Орлова",

@@ -1,0 +1,197 @@
+msgid ""
+msgstr "Language: ru\nContent-Type: text/plain; charset=UTF-8\nPlural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgid "Add row"
+msgstr "Добавить строку"
+
+msgid "All applications"
+msgstr "Все приложения"
+
+msgid "Apply Filters"
+msgstr "Применить фильтры"
+
+msgid "Available shortcuts"
+msgstr "Горячие клавиши"
+
+msgid "Cancel"
+msgstr "Отмена"
+
+msgid "Changelist shortcuts"
+msgstr "Горячие клавиши списка"
+
+msgid "Choose file to upload"
+msgstr "Выберите файл для загрузки"
+
+msgid "Click to cancel"
+msgstr "Нажмите для отмены"
+
+msgid "Click to download"
+msgstr "Нажмите для скачивания"
+
+msgid "Command tool shortcuts"
+msgstr "Горячие клавиши панели команд"
+
+msgid "Create new record"
+msgstr "Создать запись"
+
+msgid "Dark"
+msgstr "Тёмная"
+
+msgid "Dataset not found. No action performed."
+msgstr "Набор данных не найден. Действие отменено."
+
+msgid "Date"
+msgstr "Дата"
+
+msgid "Date from"
+msgstr "Дата начала"
+
+msgid "Date to"
+msgstr "Дата окончания"
+
+msgid "False"
+msgstr "Нет"
+
+msgid "From"
+msgstr "От"
+
+msgid "General"
+msgstr "Общие"
+
+msgid "Global shortcuts"
+msgstr "Общие горячие клавиши"
+
+msgid "Go back"
+msgstr "Назад"
+
+msgid "Image preview"
+msgstr "Предпросмотр изображения"
+
+msgid "Invalid filter has been entered."
+msgstr "Проверьте значение фильтра."
+
+msgid "Light"
+msgstr "Светлая"
+
+msgid "Navigate"
+msgstr "Навигация"
+
+msgid "Next"
+msgstr "Далее"
+
+msgid "No data"
+msgstr "Нет данных"
+
+msgid "No results found"
+msgstr "Ничего не найдено"
+
+msgid "Nothing matched your search"
+msgstr "По вашему запросу ничего не найдено"
+
+msgid "Open command tool"
+msgstr "Открыть панель команд"
+
+msgid "Open selection"
+msgstr "Открыть выбранное"
+
+msgid "Open selection in new tab"
+msgstr "Открыть выбранное в новой вкладке"
+
+msgid "Open shortcuts list"
+msgstr "Показать горячие клавиши"
+
+msgid "Previous"
+msgstr "Назад"
+
+msgid "Recent searches"
+msgstr "Недавние запросы"
+
+msgid "Record picture"
+msgstr "Сделать снимок"
+
+msgid "Reset filters"
+msgstr "Сбросить фильтры"
+
+msgid "Return to site"
+msgstr "Вернуться на сайт"
+
+msgid "Run"
+msgstr "Выполнить"
+
+msgid "Search apps and models..."
+msgstr "Поиск по разделам"
+
+msgid "Select"
+msgstr "Выбрать"
+
+msgid "Select action to run"
+msgstr "Выберите действие"
+
+msgid "Select currency"
+msgstr "Выберите валюту"
+
+msgid "Select format"
+msgstr "Выберите формат"
+
+msgid "Select record"
+msgstr "Выберите запись"
+
+msgid "Select value"
+msgstr "Выберите значение"
+
+msgid "Submit"
+msgstr "Отправить"
+
+msgid "System"
+msgstr "Системная"
+
+msgid "This item will be deleted."
+msgstr "Эта запись будет удалена."
+
+msgid "This page yielded into no results."
+msgstr "В этом списке пока нет записей, соответствующих запросу."
+
+msgid "To"
+msgstr "До"
+
+msgid "Toggle dark/light mode"
+msgstr "Сменить тему"
+
+msgid "Toggle filter"
+msgstr "Показать или скрыть фильтры"
+
+msgid "Toggle password visibility"
+msgstr "Показать или скрыть пароль"
+
+msgid "Toggle sidebar"
+msgstr "Показать или скрыть боковую панель"
+
+msgid "True"
+msgstr "Да"
+
+msgid "Type to search"
+msgstr "Введите запрос"
+
+msgid "Value"
+msgstr "Значение"
+
+msgid "Welcome"
+msgstr "Добро пожаловать"
+
+msgid "You can not create nested object without parent"
+msgstr "Сначала создайте родительскую запись."
+
+msgid "You have been successfully logged out from the administration"
+msgstr "Вы вышли из панели управления"
+
+msgid "Field <strong class=\"font-semibold\">{field_name}</strong> is not an autocomplete field. Please add it to the `autocomplete_fields` list."
+msgstr "Для поля <strong class=\"font-semibold\">{field_name}</strong> добавьте автодополнение в `autocomplete_fields`."
+
+msgid "Raw passwords are not stored, so there is no way to see this user’s password, but you can change the password using <a href=\"{}\" class=\"text-primary-600 dark:text-primary-500\">this form</a>."
+msgstr "Изменить пароль пользователя можно через <a href=\"{}\" class=\"text-primary-600 dark:text-primary-500\">эту форму</a>."
+
+msgid "entry"
+msgid_plural "entries"
+msgstr[0] "запись"
+msgstr[1] "записи"
+msgstr[2] "записей"
