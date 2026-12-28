@@ -6,6 +6,7 @@ import {profilePicker} from "./profiles.js?v=4";
 import {readDraft, saveDraft} from "./storage.js?v=3";
 
 const form = document.getElementById("application-form");
+const fillExample = document.getElementById("fill-example");
 const editor = applicationFields(form);
 const fieldsContainer = document.getElementById("application-fields");
 const reviewButton = document.getElementById("review-button");
@@ -31,12 +32,14 @@ let busy = "";
 let ready = false;
 let intakeTimer;
 let intakeSave;
-const intake = intakeForm(form, details => {
+const intake = intakeForm(form, saveDetails);
+
+function saveDetails(details) {
     persist({details, detailsDirty: true, pendingSubmission: null});
     clearTimeout(intakeTimer);
     intakeTimer = setTimeout(() => flushIntake().catch(() => {}), 450);
     render();
-});
+}
 
 async function flushIntake() {
     clearTimeout(intakeTimer);
@@ -181,6 +184,7 @@ function render() {
     const applied = Boolean(plan?.applied && sameFields(quotas ?? {}, plan.quotas ?? {}));
     const locked = Boolean(busy || !ready);
 
+    if (fillExample) fillExample.disabled = locked;
     fieldsContainer.disabled = locked;
     if (authorReply) authorReply.disabled = locked;
     intake.setLocked(locked);
@@ -406,6 +410,33 @@ async function initialize() {
     }
     render();
 }
+
+fillExample?.addEventListener("click", async () => {
+    const {example} = await import("./examples.js");
+    if (busy || !ready) return;
+    const current = editor.read();
+    const details = intake.read();
+    const hasData = draft.application || local.detailsDirty || Object.values(current).some(Boolean);
+    if (hasData && !window.confirm("Заменить данные первого этапа тестовым примером?")) return;
+
+    const {fields, ...sample} = example(current.title);
+    editor.clearErrors();
+    intake.clearErrors();
+    editor.write(fields);
+    intake.write({
+        ...details,
+        ...sample,
+        applicant: {
+            ...sample.applicant,
+            regulation: details.applicant.regulation,
+            consent: details.applicant.consent,
+            email: draft.initial?.applicant?.email || sample.applicant.email,
+        },
+    });
+    persist({fields: editor.read(), dirty: true, operation: null, answers: null, pendingSubmission: null});
+    showError();
+    saveDetails(intake.read());
+});
 
 editor.onInput(() => {
     persist({fields: editor.read(), applicationId: draft.application?.id, dirty: true, pendingSubmission: null});

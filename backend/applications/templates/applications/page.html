@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="{% static 'applications/page.css' %}?v=11">
     <link rel="stylesheet" href="{% static 'applications/editor.css' %}?v=9">
     <link rel="stylesheet" href="{% static 'applications/profiles.css' %}?v=6">
-    <script type="module" src="{% static 'applications/page.js' %}?v=21"></script>
+    <script type="module" src="{% static 'applications/page.js' %}?v=22"></script>
 </head>
 <body>
     <div class="page">
@@ -57,6 +57,9 @@
                         <h2 id="return-heading">Замечания и вопросы</h2>
                         {{ return_decision.reason|linebreaks }}
                     </section>
+                {% endif %}
+                {% if not revision and request.user.is_staff or not revision and request.GET.demo == "1" %}
+                    <button type="button" id="fill-example" disabled style="align-self: start; width: fit-content; color: var(--muted); font-size: 0.875rem; background: transparent; border: none; text-decoration: underline">Заполнить примером</button>
                 {% endif %}
                 {% include "applications/applicant.html" %}
 
