@@ -58,7 +58,7 @@
                         {{ return_decision.reason|linebreaks }}
                     </section>
                 {% endif %}
-                {% if not revision and request.user.is_staff or not revision and request.GET.demo == "1" %}
+                {% if not revision %}
                     <button type="button" id="fill-example" disabled style="align-self: start; width: fit-content; color: var(--muted); font-size: 0.875rem; background: transparent; border: none; text-decoration: underline">Заполнить примером</button>
                 {% endif %}
                 {% include "applications/applicant.html" %}
