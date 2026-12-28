@@ -22,6 +22,31 @@ class QueueTests(TestCase):
         self.url = reverse("admin:applications_approval_change", args=[self.case.pk])
         self.queue = reverse("admin:applications_approval_changelist")
 
+    def test_partner_delete_links_to_protected_records(self):
+        from users.models import Partner
+        from showcase.models import ProjectPartner
+
+        self.client.force_login(self.cpd)
+        partner = Partner.objects.create(name="Компания")
+        project = Project.objects.create(title="Пример", is_published=True)
+        ProjectPartner.objects.create(project=project, partner=partner, role="customer")
+        self.version.organizations.create(actor=self.cpd, position=0, alias="Название из формы", partner=partner)
+        url = reverse("admin:users_partner_delete", args=[partner.pk])
+        page = self.client.get(url)
+        self.assertContains(page, self.url + "#version-1")
+        self.assertContains(page, "Контрольная тема")
+        self.assertContains(page, "Название из формы")
+        self.assertContains(page, "Заказчик")
+        self.assertContains(page, reverse("admin:showcase_project_change", args=[project.pk]) + "?edit=1#organizations-group")
+        self.assertNotContains(page, "OrganizationMatch object")
+        self.assertNotContains(page, "#match-org_0")
+        self.case.stage = "cpd"
+        self.case.save()
+        self.assertContains(self.client.post(url, {"post": "yes"}), "#match-org_0")
+        self.assertTrue(Partner.objects.filter(pk=partner.pk).exists())
+        free = Partner.objects.create(name="Свободная организация")
+        self.assertContains(self.client.get(reverse("admin:users_partner_delete", args=[free.pk])), 'name="post"')
+
     def test_queue_columns(self):
         self.client.force_login(self.cpd)
         ProjectApplication.objects.update(legacy_number=987)

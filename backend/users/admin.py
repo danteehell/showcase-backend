@@ -171,6 +171,20 @@ class PartnerForm(forms.ModelForm):
 
 @admin.register(Partner)
 class PartnerModelAdmin(NoActionsAdminMixin, ModelAdmin):
+    delete_confirmation_template = "admin/users/partner/confirm_delete.html"
+
+    def render_delete_form(self, request, context):
+        if context["protected"] and not context["perms_lacking"]:
+            from applications.models import OrganizationMatch
+            from showcase.models import ProjectPartner
+
+            partner = context["object"]
+            context["matches"] = OrganizationMatch.objects.filter(partner=partner).select_related(
+                "version__approval__application", "actor",
+            ).order_by("version__approval_id", "-version__number", "-pk")
+            context["projects"] = ProjectPartner.objects.filter(partner=partner).select_related("project")
+        return super().render_delete_form(request, context)
+
     form = PartnerForm
     exclude = ("internship",)
     readonly_fields = ("contact_links",)

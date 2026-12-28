@@ -1,0 +1,42 @@
+{% extends "admin/delete_confirmation.html" %}
+{% block content %}
+{% if matches or projects %}
+    <div class="flex flex-col gap-4">
+        <h2 class="text-lg font-semibold">Удаление организации «{{ object }}» заблокировано</h2>
+        {% if matches %}
+            <p>В истории заявок сохранены привязки к этой организации. При выборе другой организации прежняя привязка остаётся в истории и продолжает защищать запись от удаления.</p>
+            <h3 class="font-semibold">Привязки в заявках ({{ matches|length }})</h3>
+            <ul class="border border-base-200 dark:border-base-800 rounded-default divide-y divide-base-200 dark:divide-base-800">
+            {% for match in matches %}
+                {% with case=match.version.approval %}
+                <li class="p-4">
+                    <a class="text-primary-600 font-semibold underline" href="{% url 'admin:applications_approval_change' case.pk %}#version-{{ match.version.number }}">Заявка №{{ case.application.application_number }} · {{ match.version.fields.title|default:case.application.title }}</a>
+                    <p>Версия {{ match.version.number }} · Текущий этап — {{ case.get_stage_display }}</p>
+                    <p>Название в заявке — {{ match.alias }} · Привязку выполнил {{ match.actor }} · {{ match.created_at }}</p>
+                    {% if case.stage == "cpd" and case.number == match.version.number %}
+                        <a class="text-primary-600 underline" href="{% url 'admin:applications_approval_change' case.pk %}#match-org_{{ match.position }}">Перейти к выбору организации</a>
+                    {% endif %}
+                </li>
+                {% endwith %}
+            {% endfor %}
+            </ul>
+        {% endif %}
+        {% if projects %}
+            <h3 class="font-semibold">Связи с проектами ({{ projects|length }})</h3>
+            <p>Чтобы убрать связь, в разделе «Партнёры и заказчики проекта» замените организацию или отметьте строку для удаления и сохраните проект.</p>
+            <ul class="border border-base-200 dark:border-base-800 rounded-default divide-y divide-base-200 dark:divide-base-800">
+            {% for link in projects %}
+                <li class="p-4">
+                    <a class="text-primary-600 font-semibold underline" href="{% url 'admin:showcase_project_change' link.project_id %}">Проект №{{ link.project_id }} · {{ link.project.title }}</a>
+                    <p>Роль организации — {{ link.get_role_display }}</p>
+                    <a class="text-primary-600 underline" href="{% url 'admin:showcase_project_change' link.project_id %}?edit=1#organizations-group">Изменить или удалить связь</a>
+                </li>
+            {% endfor %}
+            </ul>
+        {% endif %}
+        <a class="text-primary-600 underline" href="{% url 'admin:users_partner_change' object.pk %}">Вернуться к карточке организации</a>
+    </div>
+{% else %}
+    {{ block.super }}
+{% endif %}
+{% endblock %}

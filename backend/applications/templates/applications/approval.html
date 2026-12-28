@@ -15,7 +15,7 @@
         {% if actions %}<a class="text-primary-600 font-medium" href="#decision">Перейти к решению ↓</a>{% endif %}
     </div>
     {% for version in versions %}
-    <details class="border border-base-200 rounded-default p-4 dark:border-base-800" {% if forloop.first %}open{% endif %}>
+    <details id="version-{{ version.number }}" class="border border-base-200 rounded-default p-4 dark:border-base-800" {% if forloop.first %}open{% endif %}>
         <summary class="font-semibold cursor-pointer">Версия {{ version.number }} · {% if version.author_version_id %}Правки ЦПД{% elif version.number == 1 %}Исходная заявка{% else %}Доработка автора{% endif %} · {{ version.submitted_at }}</summary>
         {% if plan and forloop.first %}
         <div id="project-parameters" class="mt-4 flex flex-wrap gap-4 text-primary-600 font-medium">
