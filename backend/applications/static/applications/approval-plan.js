@@ -145,3 +145,23 @@
         });
     }
 })();
+
+(() => {
+    const button = document.querySelector("[data-return-submit]");
+    if (!button) return;
+    const label = button.textContent.trim();
+    button.form.addEventListener("submit", event => {
+        if (button.disabled) {
+            event.preventDefault();
+            return;
+        }
+        button.disabled = true;
+        button.setAttribute("aria-busy", "true");
+        button.textContent = "Отправка…";
+    });
+    window.addEventListener("pageshow", () => {
+        button.disabled = false;
+        button.removeAttribute("aria-busy");
+        button.textContent = label;
+    });
+})();

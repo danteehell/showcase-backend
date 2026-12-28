@@ -17,3 +17,27 @@
 form[data-match], #team-quotas, #project-type, #decision { scroll-margin-top: 6rem; }
 
 #plan-decision[hidden] { display: none; }
+
+[data-return-submit][aria-busy="true"] {
+    display: inline-flex;
+    align-items: center;
+    gap: .45em;
+    cursor: progress;
+    opacity: 1;
+}
+
+[data-return-submit][aria-busy="true"]::before {
+    content: "";
+    width: .9em;
+    height: .9em;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: return-spin .75s linear infinite;
+}
+
+@keyframes return-spin { to { transform: rotate(1turn); } }
+
+@media (prefers-reduced-motion: reduce) {
+    [data-return-submit][aria-busy="true"]::before { animation: none; }
+}

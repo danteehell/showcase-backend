@@ -91,6 +91,7 @@ class QueueTests(TestCase):
         ]:
             response = self.client.get(self.url, {"decision": choice})
             self.assertContains(response, 'name="applicant"')
+            self.assertContains(response, "data-return-submit", count=int(choice == "return"))
             if not choice:
                 self.assertContains(response, 'id="plan-decision" hidden')
             for name in ("head", "reason", "confirm"):
