@@ -4,7 +4,7 @@
     <div class="flex flex-col gap-4">
         <h2 class="text-lg font-semibold">Удаление организации «{{ object }}» заблокировано</h2>
         {% if matches %}
-            <p>В истории заявок сохранены привязки к этой организации. При выборе другой организации прежняя привязка остаётся в истории и продолжает защищать запись от удаления.</p>
+            <p>В истории заявок сохранены привязки к этой организации. На этапе ЦПД нажмите карандаш, выберите «Выберите организацию» и нажмите «Отвязать».</p>
             <h3 class="font-semibold">Привязки в заявках ({{ matches|length }})</h3>
             <ul class="border border-base-200 dark:border-base-800 rounded-default divide-y divide-base-200 dark:divide-base-800">
             {% for match in matches %}
@@ -14,7 +14,7 @@
                     <p>Версия {{ match.version.number }} · Текущий этап — {{ case.get_stage_display }}</p>
                     <p>Название в заявке — {{ match.alias }} · Привязку выполнил {{ match.actor }} · {{ match.created_at }}</p>
                     {% if case.stage == "cpd" and case.number == match.version.number %}
-                        <a class="text-primary-600 underline" href="{% url 'admin:applications_approval_change' case.pk %}#match-org_{{ match.position }}">Перейти к выбору организации</a>
+                        <a class="text-primary-600 underline" href="{% url 'admin:applications_approval_change' case.pk %}#match-org_{{ match.position }}">Изменить или снять привязку</a>
                     {% endif %}
                 </li>
                 {% endwith %}

@@ -84,8 +84,13 @@
         const selector = form.querySelector("[data-selector]");
         const cancel = form.querySelector("[data-cancel]");
         const edit = form.querySelector("[data-edit]");
+        const save = form.querySelector("[data-save-match]");
         let saved = summary.dataset.saved;
+        function updateButton() {
+            save.textContent = saved && !select.value ? "Отвязать" : saved ? "Сохранить" : "Привязать";
+        }
         function setEditing(editing) {
+            updateButton();
             summary.hidden = editing;
             selector.hidden = !editing;
             status.textContent = "";
@@ -99,7 +104,10 @@
             setEditing(false);
             edit.focus();
         });
-        django.jQuery(select).on("change", () => status.textContent = "Изменения не сохранены");
+        django.jQuery(select).on("change", () => {
+            updateButton();
+            status.textContent = "Изменения не сохранены";
+        });
         form.addEventListener("submit", async event => {
             event.preventDefault();
             const data = new FormData(form);
@@ -117,6 +125,14 @@
                 }
                 if (!response.ok || !marker) throw new Error();
                 document.querySelectorAll("input[name=marker]").forEach(input => input.value = marker);
+                if (!select.value) {
+                    saved = "";
+                    summary.dataset.saved = "";
+                    cancel.hidden = true;
+                    setEditing(true);
+                    status.textContent = "Привязка снята";
+                    return;
+                }
                 for (const item of document.querySelectorAll(errorSelector)) {
                     const list = item.parentElement;
                     item.remove();
@@ -132,6 +148,7 @@
                     django.jQuery(select).trigger("change.select2");
                 }
                 saved = select.value;
+                summary.dataset.saved = saved;
                 summary.querySelector("[data-value]").textContent =
                     select.selectedOptions[0].text.replace(/^Возможное совпадение · /, "");
                 cancel.hidden = false;

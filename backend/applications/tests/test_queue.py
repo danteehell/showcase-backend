@@ -211,7 +211,7 @@ class QueueTests(TestCase):
                 self.assertNotIn("data-placeholder", field.as_widget())
                 first = next(iter(field)).data
                 self.assertEqual(first["value"], "")
-                self.assertTrue(first["attrs"]["disabled"])
+                self.assertFalse(first["attrs"].get("disabled"))
                 self.assertEqual(first["selected"], selected)
 
         check_prompts(self.client.get(self.url), selected=True)
@@ -314,7 +314,7 @@ class QueueTests(TestCase):
         self.version.save()
         data = {"operation": "org_0", "marker": self.open_cpd(), "org_0": partner.pk, "org_1": partner.pk}
         page = self.client.get(self.url)
-        self.assertContains(page, '<option value="" disabled selected>Выберите организацию</option>', html=True, count=2)
+        self.assertContains(page, '<option value="" selected>Выберите организацию</option>', html=True, count=2)
         response = self.client.post(self.url, {**data, "org_0": ""}, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
         self.assertEqual(response.status_code, 400)
         self.assertFalse(self.version.organizations.exists())
@@ -331,6 +331,61 @@ class QueueTests(TestCase):
         self.assertEqual(set(self.version.organizations.values_list("alias", flat=True)), {"Сбер", "Сбербанк"})
         self.assertEqual({self.version.details["partners"][m.position]["kind"] for m in self.version.organizations.all()},
                          {"partner", "customer"})
+
+    def test_unlink_inherited_matches_after_reordering(self):
+        from applications.approval import begin_review
+        from applications.matching import confirmed_matches
+        from users.models import Partner
+
+        app = self.case.application
+        app.applicant = self.other
+        app.save()
+        rows = [{"company": name, "website": "", "kind": "partner"} for name in ("Север", "Юг")]
+        self.version.details = {"partners": rows}
+        self.version.save()
+        for index, row in enumerate(rows):
+            partner = Partner.objects.create(name=row["company"])
+            self.version.organizations.create(position=index, actor=self.cpd, alias=partner.name, partner=partner)
+        app.details = {"partners": rows[::-1]}
+        version = begin_review(self.case, app)
+        for key in ("org_0", "applicant"):
+            response = self.client.post(self.url, {"operation": key, key: "", "marker": self.open_cpd()})
+            self.assertEqual(response.status_code, 302)
+        self.assertEqual(confirmed_matches(version), ({}, {1: Partner.objects.get(name="Север").pk}))
+        self.assertEqual(self.version.organizations.get(position=1).detached_name, "Юг")
+        next_version = begin_review(self.case, app)
+        self.assertEqual(next_version.approval.application.applicant_id, self.other.pk)
+        self.assertEqual(confirmed_matches(next_version)[0], {})
+
+    def test_unlink_only_at_cpd(self):
+        from applications.matching import confirmed_matches, missing_matches
+        from users.models import Partner
+        from .test_submission import valid_details
+
+        self.version.details = valid_details()
+        self.version.details["leader"] = {"mode": "candidate"}
+        self.version.save()
+        partner = Partner.objects.create(name="Компания")
+        self.version.organizations.create(actor=self.cpd, partner=partner, position=0, alias=partner.name)
+        self.version.contacts.create(actor=self.cpd, target="both", applicant=self.other, leader=self.head)
+        self.client.force_login(self.head)
+        marker = self.client.get(self.url).context["marker"]
+        data = {"operation": "org_0", "org_0": "", "marker": marker}
+        self.assertEqual(self.client.post(self.url, data).status_code, 409)
+        self.assertEqual(confirmed_matches(self.version)[1], {0: partner.pk})
+        marker = self.open_cpd()
+        for key in ("org_0", "applicant", "leader"):
+            response = self.client.post(self.url, {"operation": key, key: "", "marker": marker},
+                                        HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+            self.assertEqual(response.status_code, 200, response.content)
+            marker = response.json()["marker"]
+            if key == "applicant":
+                self.assertEqual(confirmed_matches(self.version)[0], {"leader": self.head.pk})
+        self.assertEqual(confirmed_matches(self.version), ({}, {}))
+        self.assertEqual(len(list(missing_matches(self.version))), 3)
+        self.assertFalse(partner.organizationmatch_set.exists())
+        self.assertTrue(User.objects.filter(pk=self.other.pk).exists())
+        partner.delete()
 
     def test_plan(self):
         from .catalog_data import create_project_choices

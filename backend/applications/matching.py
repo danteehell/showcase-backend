@@ -16,7 +16,7 @@ def contact_targets(version):
 
 
 def current_contact(contacts, target):
-    return next((getattr(item, target + "_id") for item in contacts
+    return next((item for item in contacts
                  if item.target in (target, ContactMatch.Target.BOTH)), None)
 
 
@@ -44,18 +44,22 @@ def confirmed_matches(version):
         contacts = sorted(item.contacts.all(), key=lambda match: match.pk, reverse=True)
         current = {}
         for target in contact_targets(item):
-            selected = current_contact(contacts, target)
-            if not selected and previous and identity(previous, target) == identity(item, target):
-                selected = people.get(target)
-            if target == ContactMatch.Target.APPLICANT and not selected:
-                selected = version.approval.application.applicant_id
-            if selected:
-                current[target] = selected
+            match = current_contact(contacts, target)
+            # An explicit empty choice also suppresses the automatic author match.
+            if match is not None:
+                current[target] = getattr(match, target + "_id")
+            elif previous and target in people and identity(previous, target) == identity(item, target):
+                current[target] = people[target]
+            elif target == ContactMatch.Target.APPLICANT and version.approval.application.applicant_id:
+                current[target] = version.approval.application.applicant_id
         people = current
         for match in sorted(item.organizations.all(), key=lambda match: match.pk):
-            organizations[match.position] = match.partner_id
+            if match.partner_id is None:
+                organizations.pop(match.position, None)
+            else:
+                organizations[match.position] = match.partner_id
         previous = item
-    return people, organizations
+    return {target: pk for target, pk in people.items() if pk is not None}, organizations
 
 
 def missing_matches(version):
@@ -99,12 +103,51 @@ def matching_panels(version):
             )
 
 
-class MatchingSelect(UnfoldAdminSelect2Widget):
-    def create_option(self, name, value, *args, **kwargs):
-        option = super().create_option(name, value, *args, **kwargs)
-        if value == "":
-            option["attrs"]["disabled"] = True
-        return option
+class MatchingChoice(forms.ChoiceField):
+    widget = UnfoldAdminSelect2Widget
+
+    def __init__(self, **kwargs):
+        super().__init__(required=False, **kwargs)
+
+    def clean(self, value):
+        if value is None or (value == "" and not self.initial):
+            raise forms.ValidationError(self.error_messages["required"], code="required")
+        return super().clean(value)
+
+
+def matching_history(version):
+    return version.approval.versions.filter(number__lte=version.number).order_by("-number")
+
+
+def detach_person(version, target):
+    # Clear only this role, including the corresponding half of a combined match.
+    for snapshot in matching_history(version):
+        if target not in contact_targets(snapshot) or identity(snapshot, target) != identity(version, target):
+            break
+        links = snapshot.contacts.filter(target__in=[target, ContactMatch.Target.BOTH])
+        for link in links.select_related(target):
+            person = getattr(link, target)
+            if person:
+                link.detached_names[target] = person.get_full_name()
+                setattr(link, target, None)
+                link.save(update_fields=[target, "detached_names"])
+
+
+def detach_organization(version, index):
+    rows = version.details["partners"]
+    for snapshot in matching_history(version):
+        old = snapshot.details.get("partners", [])
+        if rows != old:
+            row = rows[index]
+            if rows.count(row) != 1 or old.count(row) != 1:
+                break
+            index = old.index(row)
+        links = snapshot.organizations.filter(position=index, partner__isnull=False)
+        for link in links.select_related("partner"):
+            link.detached_name = link.partner.name
+            link.partner = None
+            link.save(update_fields=["partner", "detached_name"])
+        rows = old
 
 
 class ContactForm(forms.Form):
@@ -114,13 +157,16 @@ class ContactForm(forms.Form):
         self.target = target
         self.confirmed_label = dict(choices).get(str(initial), "")
         self.confirmed = bool(initial)
-        self.fields[target] = forms.ChoiceField(
+        self.fields[target] = MatchingChoice(
             label="Учётная запись",
-            choices=choices, widget=MatchingSelect, initial=initial,
+            choices=choices, initial=initial,
         )
 
+    @transaction.atomic
     def save(self, actor):
         selected = self.cleaned_data[self.target]
+        if not selected:
+            detach_person(self.version, self.target)
         created = None
         if selected == "new":
             contact = self.version.details.get(self.target, {})
@@ -148,7 +194,7 @@ class ContactForm(forms.Form):
             created = {"id": selected, "name": person_label(user)}
         ContactMatch.objects.create(
             version=self.version, actor=actor, target=self.target,
-            **{self.target + "_id": int(selected)},
+            **{self.target + "_id": int(selected) if selected else None},
         )
         return created
 
@@ -196,9 +242,8 @@ class OrganizationForm(forms.Form):
                 self.confirmed_label = title
                 match = False
             choices.append((str(partner.pk), f"Возможное совпадение · {title}" if match else title))
-        self.fields[f"org_{index}"] = forms.ChoiceField(
+        self.fields[f"org_{index}"] = MatchingChoice(
             label="Организация", choices=choices, initial=initial,
-            widget=MatchingSelect,
         )
 
     @transaction.atomic
@@ -213,8 +258,11 @@ class OrganizationForm(forms.Form):
             )
             selected = partner.pk
             created = {"id": selected, "name": partner.name}
-        link_representative(selected, self.row)
+        if selected:
+            link_representative(selected, self.row)
+        else:
+            detach_organization(self.version, self.index)
         OrganizationMatch.objects.create(
-            version=self.version, actor=actor, position=self.index, alias=self.row["company"], partner_id=selected,
+            version=self.version, actor=actor, position=self.index, alias=self.row["company"], partner_id=selected or None,
         )
         return created

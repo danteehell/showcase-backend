@@ -109,6 +109,8 @@ class ApprovalDecision(models.Model):
 
 
 class ContactMatch(models.Model):
+    detached_names = models.JSONField(default=dict, editable=False, blank=True)
+
     class Target(models.TextChoices):
         BOTH = "both", "Заявитель и кандидат"
         APPLICANT = "applicant", "Заявитель"
@@ -123,11 +125,13 @@ class ContactMatch(models.Model):
 
 
 class OrganizationMatch(models.Model):
+    detached_name = models.CharField(max_length=200, blank=True, editable=False)
+
     version = models.ForeignKey(ApplicationVersion, on_delete=models.PROTECT, related_name="organizations")
     actor = models.ForeignKey("users.User", on_delete=models.PROTECT)
     position = models.PositiveIntegerField()
     alias = models.CharField(max_length=200, db_index=True)
-    partner = models.ForeignKey("users.Partner", on_delete=models.PROTECT)
+    partner = models.ForeignKey("users.Partner", null=True, on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
 
 

@@ -3,7 +3,7 @@
 {% block extrahead %}{{ block.super }}{{ panel_media }}
 {% if plan or matches or resend or selected == "return" %}
 <link rel="stylesheet" href="{% static 'applications/approval-plan.css' %}?v=9">
-<script defer src="{% static 'applications/approval-plan.js' %}?v=9"></script>
+<script defer src="{% static 'applications/approval-plan.js' %}?v=10"></script>
 {% endif %}{% endblock %}
 {% block content %}
 <div class="flex flex-col gap-6">
@@ -54,7 +54,7 @@
                             <div data-selector class="w-full" {% if match_form.confirmed and not match_form.errors %}hidden{% endif %}>
                                 <div class="flex flex-wrap items-center gap-3">
                                     <div class="w-full max-w-2xl min-w-0">{{ field }}</div>
-                                    <button class="bg-primary-600 text-white rounded-default px-3 py-2">Привязать</button>
+                                    <button class="bg-primary-600 text-white rounded-default px-3 py-2" data-save-match>{% if match_form.confirmed %}Сохранить{% else %}Привязать{% endif %}</button>
                                     <button type="button" data-cancel class="text-primary-600" {% if not match_form.confirmed %}hidden{% endif %}>Отмена</button>
                                     <span class="text-subtle" role="status">{{ match_form.non_field_errors }}{{ field.errors }}</span>
                                 </div>
@@ -86,10 +86,10 @@
         <details class="mt-4 px-3">
         <summary class="font-medium cursor-pointer">История сопоставлений</summary>
         {% for match in version.contacts.all %}
-        <p>{{ match.actor }} · {{ match.created_at }} · {% if match.target != "leader" %}Заявитель — {{ match.applicant|default:"без аккаунта" }}{% endif %}{% if match.target == "both" %} · {% endif %}{% if match.target != "applicant" %}Кандидат — {{ match.leader|default:"без аккаунта" }}{% endif %}</p>
+        <p>{{ match.actor }} · {{ match.created_at }} · {% if match.target != "leader" %}Заявитель — {% if match.applicant_id %}{{ match.applicant }}{% else %}{{ match.detached_names.applicant|default:"привязка снята" }}{% endif %}{% endif %}{% if match.target == "both" %} · {% endif %}{% if match.target != "applicant" %}Кандидат — {% if match.leader_id %}{{ match.leader }}{% else %}{{ match.detached_names.leader|default:"привязка снята" }}{% endif %}{% endif %}</p>
         {% endfor %}
         {% for match in version.organizations.all %}
-        <p>{{ match.actor }} · {{ match.created_at }} · {{ match.alias }} → {{ match.partner }}</p>
+        <p>{{ match.actor }} · {{ match.created_at }} · {{ match.alias }} → {{ match.partner|default:match.detached_name|default:"привязка снята" }}</p>
         {% endfor %}
         </details>
         {% endif %}
