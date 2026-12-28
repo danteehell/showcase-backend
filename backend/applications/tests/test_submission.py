@@ -28,6 +28,13 @@ def valid_details():
 
 
 class SubmissionTests(TestCase):
+    def test_public_status_and_link_request_are_removed(self):
+        for url in ("/application/access/", "/application/status/1/"):
+            self.assertEqual(self.client.get(url).status_code, 404)
+            self.assertEqual(self.client.post(url, {"number": 1, "email": "author@example.test"}).status_code, 404)
+        self.assertNotContains(self.client.get("/"), "/application/status/")
+
+
     def setUp(self):
         from .catalog_data import create_project_choices
 
@@ -443,5 +450,6 @@ class SubmissionTests(TestCase):
                 self.assertEqual(version.details["applicant"]["name"], "Иванова Анна")
         self.assertEqual(application.preliminary_budget, 1800)
         self.assertEqual(case.versions.get(number=1).details["project"]["budget"], 0)
-        self.assertEqual(author.get(link).url, reverse("author_request_link"))
+        self.assertEqual(author.get(link).status_code, 404)
+        self.assertEqual(author.get(reverse("author_revision", args=[case.pk])).status_code, 404)
         self.assertContains(staff.get(url), "Исправлено")

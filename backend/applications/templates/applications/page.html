@@ -20,7 +20,6 @@
                 <div class="hero-copy">
                     {% if revision %}
                         <h1>Доработка заявки №{{ revision.application.application_number }}</h1>
-                        <p><a href="{% url 'author_status' revision.pk %}">Статус заявки</a></p>
                     {% else %}
                         <h1>Подай заявку на <strong>проект</strong></h1>
                         <p>Опиши идею и проверь текст заявки перед отправкой.</p>
@@ -28,9 +27,6 @@
                 </div>
             </header>
 
-            {% for item in owned %}
-            <p><a href="{% url 'author_status' item.pk %}">Заявка №{{ item.application.application_number }} · {{ item.get_stage_display }}</a></p>
-            {% endfor %}
             <form class="card" id="application-form" data-storage="{{ request.session.form_storage }}" novalidate
                   {% if revision %}
                   data-revision="{{ revision.pk }}"
@@ -118,9 +114,7 @@
             <section class="card confirmation" id="confirmation" tabindex="-1" hidden>
                 <h2>Заявка отправлена</h2>
                 <p id="confirmation-number"></p>
-                {% if revision %}
-                    <a class="button secondary" href="{% url 'author_status' revision.pk %}">К статусу заявки</a>
-                {% else %}
+                {% if not revision %}
                     <button class="button secondary" id="new-application" type="button">Создать новую заявку</button>
                 {% endif %}
             </section>

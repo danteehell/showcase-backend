@@ -1,4 +1,5 @@
-from django.shortcuts import redirect, render
+from django.http import Http404
+from django.shortcuts import render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
@@ -108,10 +109,8 @@ def application_page(request, approval_id=None):
     decision = None
     if approval_id is not None:
         approval = Approval.objects.filter(pk=approval_id).first()
-        if not approval or not has_access(request, approval):
-            return redirect("author_request_link")
-        if approval.stage != Approval.Stage.RETURNED:
-            return redirect("author_status", approval_id=approval_id)
+        if not approval or approval.stage != Approval.Stage.RETURNED or not has_access(request, approval):
+            raise Http404
         decision = ApprovalDecision.objects.filter(
             version__approval=approval, version__number=approval.number, action=ApprovalDecision.Action.RETURN,
         ).last()
@@ -130,7 +129,6 @@ def application_page(request, approval_id=None):
         "partner_form": intake_form("partner", PartnerForm, prefix="partner-__index__"),
         "legacy_quota_rows": [row for row in quota_catalog() if row["id"] != "any"],
         "faculties": picker_faculties(),
-        "owned": Approval.objects.filter(application__applicant=request.user) if request.user.is_authenticated and not approval else [],
         "revision": approval,
         "return_decision": decision,
     })
